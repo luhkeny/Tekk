@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="30%" r="80%"><stop offset="0" stop-color="#175A3E"/><stop offset="1" stop-color="#0F3D2A"/></radialGradient>
+    <radialGradient id="ball" cx="40%" cy="35%" r="70%"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#E6EEE8"/></radialGradient>
+    <clipPath id="c"><circle cx="256" cy="250" r="150"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <ellipse cx="256" cy="426" rx="142.5" ry="16" fill="#7ED957" opacity="0.9"/>
+  <g clip-path="url(#c)">
+    <circle cx="256" cy="250" r="150" fill="url(#ball)"/>
+    <g stroke="#0F3D2A" stroke-width="7" stroke-linecap="round"><line x1="256.0" y1="196.0" x2="256.0" y2="121.0"/><line x1="307.4" y1="233.3" x2="378.7" y2="210.1"/><line x1="287.7" y1="293.7" x2="331.8" y2="354.4"/><line x1="224.3" y1="293.7" x2="180.2" y2="354.4"/><line x1="204.6" y1="233.3" x2="133.3" y2="210.1"/></g>
+    <polygon points="286.15,58.50 304.79,115.85 256.00,151.30 207.21,115.85 225.85,58.50" fill="#0F3D2A"/><polygon points="447.45,219.50 398.66,254.95 349.87,219.50 368.51,162.14 428.81,162.14" fill="#0F3D2A"/><polygon points="344.17,422.65 295.38,387.21 314.01,329.85 374.32,329.85 392.96,387.21" fill="#0F3D2A"/><polygon points="119.04,387.21 137.68,329.85 197.99,329.85 216.62,387.21 167.83,422.65" fill="#0F3D2A"/><polygon points="83.19,162.14 143.49,162.14 162.13,219.50 113.34,254.95 64.55,219.50" fill="#0F3D2A"/>
+    <polygon points="256.00,196.00 307.36,233.31 287.74,293.69 224.26,293.69 204.64,233.31" fill="#0F3D2A"/>
+  </g>
+  <circle cx="256" cy="250" r="150" fill="none" stroke="#0F3D2A" stroke-width="5"/>
+  <path d="M 87.99999999999997 220 A 168.00000000000003 168.00000000000003 0 0 1 226 81.99999999999997" fill="none" stroke="#7ED957" stroke-width="14" stroke-linecap="round"/>
+</svg>

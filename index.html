@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Tekk</title>
+  <meta name="description" content="Tekk – dein tägliches Fussball-Techniktraining im Keller.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#F5F8F4">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Tekk">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <main class="scroller" id="scroller">
+      <div id="installBanner"></div>
+      <section class="view" id="view-cockpit" data-view="cockpit" aria-label="Cockpit"></section>
+      <section class="view" id="view-plan" data-view="plan" aria-label="Trainingsplan" hidden></section>
+      <section class="view" id="view-uebungen" data-view="uebungen" aria-label="Übungen" hidden></section>
+      <section class="view" id="view-fortschritt" data-view="fortschritt" aria-label="Fortschritt" hidden></section>
+    </main>
+
+    <nav class="tabbar" aria-label="Hauptnavigation">
+      <button class="tab" data-tab="cockpit" aria-current="page">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0" /><path d="M12 17l4-5" /><circle cx="12" cy="17" r="1.6" class="fill" /></svg>
+        <span>Cockpit</span>
+      </button>
+      <button class="tab" data-tab="plan">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="15" rx="3" /><path d="M3.5 10h17M8 3v4M16 3v4" /></svg>
+        <span>Trainingsplan</span>
+      </button>
+      <button class="tab" data-tab="uebungen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" /><path d="M12 8.2l3.2 2.3-1.2 3.8h-4l-1.2-3.8z" class="fill" /><path d="M12 3.5v4.7M15.2 10.5l4.6-1.5M14 14.3l2.8 3.9M10 14.3l-2.8 3.9M8.8 10.5L4.2 9" /></svg>
+        <span>Übungen</span>
+      </button>
+      <button class="tab" data-tab="fortschritt">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16" /><path d="M7 15v-3M12 15V8M17 15V5" /></svg>
+        <span>Fortschritt</span>
+      </button>
+    </nav>
+
+    <div id="sheets"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
