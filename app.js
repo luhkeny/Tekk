@@ -572,11 +572,11 @@
         '<div class="field"><span class="label">Feste Trainingstage</span><div class="weekday-pick">' +
         WD_ORDER.map(function (w) { var on = state.teamDays.indexOf(w) !== -1; return '<button class="seg" data-action="team-wd" data-value="' + w + '" aria-pressed="' + on + '" aria-label="' + WD_LONG[w] + '">' + WD_SHORT[w] + '</button>'; }).join('') +
         '</div></div>' +
-        '<p class="helper">Fällt ein Training aus, wird es verschoben oder kommt eines dazu? Tippe in der Wochenübersicht auf den Tag oder öffne die Einheit. Dort kannst du das Training verschieben, absagen oder eintragen.</p>';
+        '<p class="helper">Fällt ein Training aus oder kommt eines dazu, trag es direkt beim Tag ein: in der Wochenübersicht oder in der Einheit.</p>';
       var ex = Object.keys(state.teamOverrides).sort();
       if (ex.length) {
         body += '<h3 class="section-title" style="font-size:20px">Ausnahmen</h3><div class="card-group">' + ex.map(function (dt) {
-          return '<div class="row"><span class="row-main"><span class="row-title">' + esc(fmtShort(dt)) + '</span><span class="row-sub">' + (state.teamOverrides[dt] ? 'Training eingetragen' : 'Training abgesagt oder verschoben') + '</span></span>' +
+          return '<div class="row"><span class="row-main"><span class="row-title">' + esc(fmtShort(dt)) + '</span><span class="row-sub">' + (state.teamOverrides[dt] ? 'Zusätzliches Training' : 'Kein Training') + '</span></span>' +
             '<button class="link-btn" data-action="team-reset" data-date="' + dt + '">Zurücksetzen</button></div>';
         }).join('') + '</div>';
       }
@@ -938,55 +938,9 @@
     var on = isTeam(date);
     var sub = on ? 'Die Kellereinheit ist leicht geplant.' : 'Kein Mannschaftstraining an diesem Tag.';
     if (typeof state.teamOverrides[date] === 'boolean') sub += ' Nur für diesen Tag geändert.';
-    return '<div class="card team-card"><span class="row-title">' + (on ? 'Training am ' : 'Kein Training am ') + esc(fmtShort(date)) + '</span>' +
-      '<span class="row-sub">' + esc(sub) + '</span>' +
-      (on
-        ? '<div class="btn-row"><button class="btn btn-secondary" data-action="team-move" data-date="' + date + '">Verschieben</button>' +
-          '<button class="btn btn-secondary" data-action="team-day" data-date="' + date + '">Absagen</button></div>'
-        : '<div class="btn-row" style="grid-template-columns:1fr"><button class="btn btn-secondary" data-action="team-day" data-date="' + date + '">Training eintragen</button></div>') +
-      '</div>';
-  }
-  function setTeam(date, val) {
-    var def = state.teamDays.indexOf(wdOf(date)) !== -1;
-    if (val === def) delete state.teamOverrides[date]; else state.teamOverrides[date] = val;
-  }
-  function openTeamMove(from) {
-    openSheet({
-      static: true,
-      compact: true,
-      render: function () {
-        return {
-          title: 'Training verschieben',
-          body: '<p class="subhead">Dein Mannschaftstraining vom ' + esc(fmtLong(from)) + ' findet an einem anderen Tag statt? Wähle das neue Datum.</p>' +
-            '<div class="field"><label for="team-date">Neues Datum</label><input class="input" type="date" id="team-date" value="' + addDays(from, 1) + '"></div>' +
-            '<p class="helper" id="team-info"></p>',
-          foot: '<button class="btn btn-primary btn-block" data-action="team-move-confirm" data-date="' + from + '">Verschieben</button>',
-          after: function (root) {
-            var inp = $('#team-date', root), info = $('#team-info', root);
-            function upd() {
-              var v = inp.value;
-              if (!isISO(v)) { info.textContent = ''; return; }
-              info.textContent = v === from ? 'Das ist das aktuelle Datum.' : isTeam(v) ? 'An diesem Tag ist schon Training eingetragen.' : fmtLong(v) + ' wird als Trainingstag eingetragen, die Kellereinheit dort leicht geplant.';
-            }
-            inp.addEventListener('input', upd);
-            inp.addEventListener('change', upd);
-            upd();
-          }
-        };
-      }
-    });
-  }
-  function confirmTeamMove(from) {
-    var inp = $('#team-date'), v = inp && inp.value;
-    if (!isISO(v)) { inp.classList.add('invalid'); toast('Bitte wähle ein gültiges Datum.', true); return; }
-    if (v === from) { toast('Wähle ein anderes Datum.', true); return; }
-    setTeam(from, false);
-    setTeam(v, true);
-    refreshAuto();
-    save();
-    closeSheet();
-    refresh();
-    toast('Training auf ' + fmtShort(v) + ' verschoben');
+    return '<div class="card-group"><div class="row"><span class="row-main"><span class="row-title">Mannschaftstraining am ' + esc(fmtShort(date)) + '</span>' +
+      '<span class="row-sub">' + esc(sub) + '</span></span>' +
+      '<button class="btn ' + (on ? 'btn-dark' : 'btn-secondary') + '" style="min-height:44px;padding:0 16px" data-action="team-day" data-date="' + date + '" aria-pressed="' + on + '">' + (on ? 'Team ✓' : 'Eintragen') + '</button></div></div>';
   }
 
   /* ---------- Sheet: Tag (Wochenübersicht) ---------- */
@@ -1513,14 +1467,12 @@
         break;
       }
       case 'team-day': {
-        var dt = t.dataset.date, now = isTeam(dt);
-        setTeam(dt, !now);
+        var dt = t.dataset.date, now = isTeam(dt), def = state.teamDays.indexOf(wdOf(dt)) !== -1;
+        if (!now === def) delete state.teamOverrides[dt]; else state.teamOverrides[dt] = !now;
         refreshAuto(); save(); refresh();
-        toast(!now ? 'Training eingetragen' : 'Training abgesagt');
+        toast(!now ? 'Mannschaftstraining eingetragen' : 'Mannschaftstraining entfernt');
         break;
       }
-      case 'team-move': openTeamMove(t.dataset.date); break;
-      case 'team-move-confirm': confirmTeamMove(t.dataset.date); break;
       case 'team-reset':
         delete state.teamOverrides[t.dataset.date];
         refreshAuto(); save(); refresh();

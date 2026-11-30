@@ -476,8 +476,6 @@ p { margin: 0; }
   .pick-main { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
 }
 
-.team-card .row-title, .team-card .row-sub { display: block; }
-.team-card .btn-row { margin-top: 12px; }
 .weekday-pick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--fill); border-radius: var(--radius-m); }
 .weekday-pick .seg { padding: 0; }
 .weekday-pick .seg[aria-pressed="true"] { background: var(--ink); color: #fff; }
