@@ -38,6 +38,7 @@
     down: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v9.5M4 9l4 4 4-4"/></svg>',
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
     note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h7M9 16h5"/></svg>',
+    play: '<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
     team: '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.2 0 3.8 1.5 4.3 4"/></svg>',
     ball: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.2l3.2 2.3-1.2 3.8h-4l-1.2-3.8z"/></svg>',
     share: '<svg class="share-glyph" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5v9M5 4.2L8 1.5l3 2.7"/><path d="M5 7H3.5v7.5h9V7H11"/></svg>'
@@ -464,8 +465,9 @@
             (b.variant !== 'standard' ? '<small>' + VAR_LABEL[b.variant] + '</small>' : '') + '</span><span class="ex-min">' + b.minutes + ' Min.</span></li>';
         }).join('') + '</ul>' +
         (others ? '<p class="helper">' + (others === 1 ? 'An diesem Tag ist noch eine weitere Einheit geplant.' : 'An diesem Tag sind noch ' + others + ' weitere Einheiten geplant.') + '</p>' : '') +
-        '<div class="btn-row"><button class="btn btn-secondary" data-action="open-session" data-id="' + s.id + '">Details ansehen</button>' +
-        '<button class="btn btn-primary" data-action="open-log" data-id="' + s.id + '">Einheit erfassen</button></div>' +
+        '<button class="btn btn-primary btn-block btn-start" data-action="live-start" data-id="' + s.id + '">' + I.play + (live ? 'Training fortsetzen' : 'Training starten') + '</button>' +
+        '<div class="btn-row" style="margin-top:10px"><button class="btn btn-secondary" data-action="open-session" data-id="' + s.id + '">Details ansehen</button>' +
+        '<button class="btn btn-secondary" data-action="open-log" data-id="' + s.id + '">Nachtragen</button></div>' +
         '</div>';
     } else {
       html += '<div class="card today' + e(0, 12, 280) + '"><p class="caption">Heute</p><h2>Keine offene Einheit</h2>' +
@@ -867,6 +869,8 @@
       (s.status !== 'ausgelassen' && s.status !== 'erledigt' ? '<button class="btn btn-secondary btn-block" style="margin-top:12px" data-action="status" data-id="' + id + '" data-value="ausgelassen">Heute auslassen</button>' : '') + '</div>';
     else if (isMatch(addDays(s.date, -1))) body += '<p class="helper">Tag nach dem Spiel: Die Einheit ist als «Leicht» geplant.</p>';
 
+    if (s.status !== 'erledigt' || live) body += '<button class="btn btn-primary btn-block btn-start" data-action="live-start" data-id="' + id + '">' + I.play + (live ? 'Training fortsetzen' : 'Training starten') + '</button>';
+
     // Status
     body += '<div class="field"><span class="label">Status</span><div class="seg-group wrap">' + STATUSES.map(function (st) {
       return seg('status', st, s.status, STATUS_LABEL[st], st === 'erledigt' ? ' status-erledigt' : '');
@@ -889,7 +893,7 @@
         '<div><div class="k">Intensität</div><div class="v" style="font-size:17px">' + (log.intensity ? INT_LABEL[log.intensity] : '–') + '</div></div></div>' +
         (log.entries || []).map(function (en) {
           var ex = EX[en.exId];
-          return '<div class="block-head" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><div class="block-title"><span class="caption">' + VAR_LABEL[en.variant] + '</span><span class="headline">' + esc(ex.name) + '</span></div><span class="num" style="font-weight:600">' + esc(en.value != null ? formatValue(ex, en.value) : 'kein Messwert') + '</span></div>';
+          return '<div class="block-head" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><div class="block-title"><span class="caption">' + VAR_LABEL[en.variant] + '</span><span class="headline">' + esc(ex.name) + '</span></div><span class="num" style="font-weight:600">' + esc(en.value != null ? formatValue(ex, en.value) + (en.attempts && en.attempts.length > 1 ? ' (bester von ' + en.attempts.length + ')' : '') : 'kein Messwert') + '</span></div>';
         }).join('') +
         (log.note ? '<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--line)"><span class="caption">Notiz</span><p class="note-text">' + esc(log.note) + '</p></div>' : '') +
         '</div>';
@@ -1195,7 +1199,9 @@
       var variant = vb ? vb.dataset.value : b.variant;
       var r = checkMeasure(root, b.exId, i);
       setErr('e-m-' + i, r.inputs, r.msg);
-      return { exId: b.exId, variant: variant, value: r.value };
+      var old = logFor(id) && logFor(id).entries[i], en = { exId: b.exId, variant: variant, value: r.value };
+      if (old && old.attempts && old.exId === b.exId && old.variant === variant && JSON.stringify(old.value) === JSON.stringify(r.value)) en.attempts = old.attempts;
+      return en;
     });
 
     if (errors) {
@@ -1337,6 +1343,13 @@
         if (v == null) { en.value = null; continue; }
         if (t === 'ratio') { if (typeof v !== 'object' || !(v.att >= 1) || !(v.hits >= 0) || v.hits > v.att) return fail('Ein Trefferwert ist ungültig.'); }
         else if (typeof v !== 'number' || v < 0 || v > 999) return fail('Ein Messwert ist ungültig.');
+        if (en.attempts != null) {
+          if (!Array.isArray(en.attempts) || en.attempts.length > 50) return fail('Messversuche sind ungültig.');
+          for (var q = 0; q < en.attempts.length; q++) {
+            var av = en.attempts[q];
+            if (t === 'ratio' ? (typeof av !== 'object' || !av || !(av.att >= 1) || !(av.hits >= 0) || av.hits > av.att) : (typeof av !== 'number' || av < 0 || av > 999)) return fail('Ein Messversuch ist ungültig.');
+          }
+        }
       }
     }
     if (!Array.isArray(d.matchDays)) d.matchDays = [];
@@ -1403,6 +1416,8 @@
     var t = e.target.closest('[data-action]');
     if (!t || t.disabled) return;
     var a = t.dataset.action, id = t.dataset.id;
+    if (a === 'live-start') { startTraining(live ? live.sid : id); return; }
+    if (liveAction(a, t)) return;
     switch (a) {
       case 'tab': closeAllSheets(); switchTab(t.dataset.tab); break;
       case 'open-session': openSession(id); break;
@@ -1517,6 +1532,384 @@
       if (navigator.vibrate) navigator.vibrate(8);
       else if (hi) hi.click(); // iOS 18+: Schalter-Klick löst einen leichten Taptic-Impuls aus
     } catch (e) {}
+  }
+
+
+  /* ---------- Training live: geführte Einheit mit Timer und Messungen ---------- */
+  var LKEY = 'tekk.live.v1';
+  var live = null;          // laufende Einheit (bleibt beim Schliessen der App erhalten)
+  var lm = null;            // Messung im aktuellen Block (nur im Speicher)
+  var liveTimer = 0, wakeLock = null, audioCtx = null;
+
+  function loadLive() {
+    try { var r = localStorage.getItem(LKEY); if (r) { var l = JSON.parse(r); if (l && sessionById(l.sid) && Array.isArray(l.blocks)) return l; } } catch (e) {}
+    return null;
+  }
+  function saveLive() {
+    try { if (live) localStorage.setItem(LKEY, JSON.stringify(live)); else localStorage.removeItem(LKEY); } catch (e) {}
+  }
+  function lvNow() { return live.pausedAt || Date.now(); }
+  function totalMs() { return Math.max(0, lvNow() - live.t0 - live.pAcc); }
+  function blockMs() { return Math.max(0, lvNow() - live.bt0 - live.bAcc); }
+  function clock(ms) { var s = Math.floor(Math.abs(ms) / 1000); return Math.floor(s / 60) + ':' + pad(s % 60); }
+
+  // Ton (nur im Vordergrund) und Bildschirm wach halten
+  function ensureAudio() {
+    try {
+      if (!audioCtx) { var AC = window.AudioContext || window.webkitAudioContext; if (AC) audioCtx = new AC(); }
+      if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {}
+  }
+  function beep(freq, dur) {
+    if (!audioCtx || document.hidden) return;
+    try {
+      var t = audioCtx.currentTime, o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = 'sine'; o.frequency.value = freq || 880;
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.3, t + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + (dur || 0.15));
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(t); o.stop(t + (dur || 0.15) + 0.03);
+    } catch (e) {}
+  }
+  function lockScreen() {
+    try {
+      if ('wakeLock' in navigator && !wakeLock && !document.hidden) {
+        navigator.wakeLock.request('screen').then(function (w) { wakeLock = w; w.addEventListener('release', function () { wakeLock = null; }); }).catch(function () {});
+      }
+    } catch (e) {}
+  }
+  function unlockScreen() { try { if (wakeLock) wakeLock.release(); } catch (e) {} wakeLock = null; }
+
+  function mKind(ex) {
+    var m = ex.measure;
+    if (m.type === 'ratio') return 'ratio';
+    if (m.type === 'seconds') return 'stopwatch';
+    if (m.type === 'scale') return 'scale';
+    return m.timer ? 'timed' : 'series';
+  }
+  function pct(v) { return v.hits / v.att; }
+  function bestOf(ex, list) {
+    if (!list || !list.length) return null;
+    var lower = ex.measure.better === 'lower', ratio = ex.measure.type === 'ratio';
+    return list.reduce(function (b, x) {
+      var bx = ratio ? pct(x) : x, bb = ratio ? pct(b) : b;
+      if (ratio && bx === bb) return x.att > b.att ? x : b;
+      return (lower ? bx < bb : bx > bb) ? x : b;
+    }, list[0]);
+  }
+  function isRecord(ex, variant, v) {
+    var c = compare(ex.id, variant);
+    if (!c || v == null) return false;
+    var n = numericValue(ex, v), b = c.best.num;
+    return ex.measure.better === 'lower' ? n < b : n > b;
+  }
+  function syncBlocks(s) {
+    while (live.blocks.length < s.exercises.length) live.blocks.push({ variant: s.exercises[live.blocks.length].variant, attempts: [] });
+    if (live.blocks.length > s.exercises.length) live.blocks.length = s.exercises.length;
+  }
+
+  function startTraining(sid) {
+    ensureAudio();
+    if (!live) {
+      var s = sessionById(sid), t = Date.now();
+      live = { sid: sid, t0: t, pAcc: 0, pausedAt: null, i: 0, ret: 0, bt0: t, bAcc: 0, beeped: false,
+        blocks: s.exercises.map(function (b) { return { variant: b.variant, attempts: [] }; }) };
+      saveLive();
+    }
+    lm = null;
+    closeAllSheets();
+    openLive();
+  }
+  function openLive() {
+    var el = $('#live');
+    el.hidden = false;
+    renderLive();
+    lockScreen();
+    clearInterval(liveTimer);
+    liveTimer = setInterval(liveTick, 100);
+    el.getBoundingClientRect();
+    el.classList.add('open');
+    document.documentElement.classList.add('live-on');
+  }
+  function closeLive() {
+    var el = $('#live');
+    clearInterval(liveTimer);
+    unlockScreen();
+    el.classList.remove('open');
+    document.documentElement.classList.remove('live-on');
+    setTimeout(function () { if (!live) { el.hidden = true; el.innerHTML = ''; } }, 260);
+  }
+  function goBlock(i) {
+    live.i = i;
+    live.bt0 = lvNow(); live.bAcc = 0; live.beeped = false;
+    lm = null;
+    saveLive();
+    renderLive();
+    var b = $('#live .live-body'); if (b) b.scrollTop = 0;
+  }
+
+  function attemptsHTML(ex, blk) {
+    if (!blk.attempts.length) return '';
+    var best = bestOf(ex, blk.attempts);
+    return '<div class="lm-attempts">' + blk.attempts.map(function (v, k) {
+      return '<span class="lm-chip' + (v === best ? ' best' : '') + '">' + (k + 1) + '. ' + esc(ex.measure.type === 'ratio' ? v.hits + '/' + v.att : formatValueShort(ex, v)) + (v === best && blk.attempts.length > 1 ? ' ★' : '') + '</span>';
+    }).join('') + '<button class="link-btn" data-action="lm-del">Letzten löschen</button></div>';
+  }
+
+  function measureHTML(ex, blk) {
+    var m = ex.measure, kind = mKind(ex), c = compare(ex.id, blk.variant);
+    var head = '<div class="lm-head"><div><span class="caption">Messen · ' + VAR_LABEL[blk.variant] + '</span><span class="headline">' + esc(m.label) + '</span></div>' +
+      '<button class="link-btn" data-action="open-ex" data-id="' + ex.id + '">Messanleitung</button></div>' +
+      '<p class="footnote">' + (c ? 'Bisher bester Wert: ' + esc(formatValue(ex, c.best.raw)) : 'Noch kein Wert für diese Variante.') + '</p>' +
+      attemptsHTML(ex, blk);
+    var again = blk.attempts.length ? 'Weiterer Versuch' : '';
+    var ui = '';
+    if (kind === 'ratio') {
+      var seq = (lm && lm.kind === 'ratio') ? lm.seq : [], hits = seq.filter(Boolean).length, target = m.attempts || 10;
+      ui = '<div class="lm-big num" id="lm-big">' + hits + '<small> / ' + seq.length + '</small></div>' +
+        '<p class="lm-sub">Versuch ' + Math.min(seq.length + 1, target) + ' von ' + target + (again && !seq.length ? ' · ' + again : '') + '</p>' +
+        '<div class="lm-hitrow"><button class="btn lm-hit" data-action="lm-hit">Treffer</button><button class="btn lm-miss" data-action="lm-miss">Daneben</button></div>' +
+        (seq.length ? '<div class="btn-row"><button class="btn btn-ghost" data-action="lm-undo">Rückgängig</button><button class="btn btn-secondary" data-action="lm-ratio-save">Jetzt übernehmen</button></div>' : '');
+    } else if (kind === 'stopwatch') {
+      if (lm && lm.kind === 'sw' && lm.phase === 'run') {
+        ui = '<div class="lm-big num" id="lm-big">0,0<small> s</small></div><button class="lm-round stop" data-action="lm-sw-stop">Stopp</button>';
+      } else if (lm && lm.kind === 'sw' && lm.phase === 'done') {
+        ui = '<p class="lm-sub">Gestoppte Zeit, bei Bedarf korrigieren:</p>' + numInput('decimal', fmtNum(lm.val), 's') +
+          '<div class="btn-row"><button class="btn btn-ghost" data-action="lm-cancel">Verwerfen</button><button class="btn btn-primary" data-action="lm-save">Übernehmen</button></div>';
+      } else {
+        ui = '<p class="lm-sub">' + (again ? again + ': ' : '') + 'Tippe auf Start, sobald du loslegst, und auf Stopp am Ende.</p><button class="lm-round" data-action="lm-sw-start">Start</button>';
+      }
+    } else if (kind === 'timed' || kind === 'scale') {
+      var label = kind === 'scale' ? 'Testminute starten (' + m.timer + ' s)' : 'Messung starten (' + m.timer + ' s)';
+      if (lm && lm.kind === 'timed' && lm.phase === 'count') {
+        ui = '<div class="lm-big num" id="lm-big">3</div><p class="lm-sub">Bereit machen …</p><button class="btn btn-ghost btn-block" data-action="lm-cancel">Abbrechen</button>';
+      } else if (lm && lm.kind === 'timed' && lm.phase === 'run') {
+        ui = '<div class="lm-big num" id="lm-big">' + m.timer + '</div><p class="lm-sub" id="lm-sub">' + (kind === 'scale' ? 'Mach die Übung im Tempo der Variante.' : 'Los! Zähl mit.') + '</p><button class="btn btn-ghost btn-block" data-action="lm-cancel">Abbrechen</button>';
+      } else if (kind === 'timed' && lm && lm.kind === 'timed' && lm.phase === 'enter') {
+        ui = '<p class="lm-sub">Zeit um! Wie viele ' + esc(m.unit) + '?</p>' + numInput('numeric', '', m.unit) +
+          '<div class="btn-row"><button class="btn btn-ghost" data-action="lm-cancel">Verwerfen</button><button class="btn btn-primary" data-action="lm-save">Übernehmen</button></div>';
+      } else if (kind === 'scale') {
+        var cur = blk.attempts[blk.attempts.length - 1];
+        ui = '<button class="btn btn-secondary btn-block" data-action="lm-start">' + label + '</button>' +
+          '<p class="lm-sub">' + (lm && lm.kind === 'timed' && lm.phase === 'enter' ? 'Zeit um! ' : '') + 'Wie sicher warst du?</p>' +
+          '<div class="scale">' + [1, 2, 3, 4, 5].map(function (n) { return '<button data-action="lm-scale" data-value="' + n + '" aria-pressed="' + (cur === n) + '">' + n + '</button>'; }).join('') + '</div>' +
+          '<div class="scale-legend"><span>1 = unsicher</span><span>5 = sehr sicher</span></div>';
+      } else {
+        ui = '<button class="btn btn-primary btn-block lm-go" data-action="lm-start">' + (again ? again + ' · ' : '') + label + '</button>';
+      }
+    } else { // längste Serie
+      ui = '<p class="lm-sub">' + (again ? again + ': ' : 'Versuch 1: ') + 'Wie viele Kontakte waren es?</p>' + numInput('numeric', '', m.unit) +
+        '<button class="btn btn-primary btn-block" data-action="lm-save">Übernehmen</button>' +
+        (m.tries ? '<p class="footnote" style="margin-top:8px">Empfohlen: ' + m.tries + ' Versuche, der beste zählt.</p>' : '');
+    }
+    if (kind === 'stopwatch' && m.tries && !(lm && lm.kind === 'sw')) ui += '<p class="footnote" style="margin-top:8px;text-align:center">Empfohlen: ' + m.tries + ' Versuche, der beste zählt.</p>';
+    return '<div class="card live-measure">' + head + '<div class="lm-ui">' + ui + '</div></div>';
+  }
+  function numInput(mode, val, unit) {
+    return '<div class="lm-num"><button class="icon-btn" data-action="lm-step" data-dir="-1" aria-label="weniger">' + I.minus + '</button>' +
+      '<div class="input-unit"><input class="input num lm-in" id="lm-in" type="text" inputmode="' + mode + '" maxlength="5" value="' + esc(val) + '" placeholder="0"><span class="unit">' + esc(unit) + '</span></div>' +
+      '<button class="icon-btn" data-action="lm-step" data-dir="1" aria-label="mehr">' + I.plus + '</button></div><p class="error" id="lm-err" hidden></p>';
+  }
+
+  function renderLive() {
+    var el = $('#live'), s = sessionById(live.sid);
+    syncBlocks(s);
+    var n = s.exercises.length, body, foot;
+    var head = '<div class="live-head"><div class="lh-main"><span class="caption">Tag ' + s.day + ' · Training läuft</span><span class="lh-total num" id="lv-total">0:00</span></div>' +
+      '<div class="lh-steps">' + s.exercises.map(function (b, k) { return '<span class="lh-dot' + (k < live.i ? ' done' : k === live.i ? ' cur' : '') + '"></span>'; }).join('') + '<span class="lh-dot' + (live.i >= n ? ' cur' : '') + '"></span></div>' +
+      (live.i < n ? '<button class="btn btn-ghost lh-end" data-action="live-end">Beenden</button>' : '<span></span>') + '</div>';
+    if (live.i < n) {
+      var b = s.exercises[live.i], ex = EX[b.exId], blk = live.blocks[live.i];
+      var instr = blk.variant === 'standard' ? ex.cue : ex.variants[blk.variant];
+      body = '<p class="caption">Block ' + (live.i + 1) + ' von ' + n + ' · ' + esc(AREA[ex.area].name) + '</p>' +
+        '<h2 class="sheet-title">' + esc(ex.name) + '</h2>' +
+        '<div class="live-ex"><div class="live-anim">' + exAnimSVG(ex) + '</div><div><p class="instruction" style="margin-top:0">' + esc(instr) + '</p>' +
+        '<button class="link-btn" data-action="open-ex" data-id="' + ex.id + '">Anleitung</button></div></div>' +
+        '<div class="seg-group" style="margin-top:12px">' + VARIANTS.map(function (v) { return '<button class="seg" data-action="live-var" data-value="' + v + '" aria-pressed="' + (blk.variant === v) + '">' + VAR_LABEL[v] + '</button>'; }).join('') + '</div>' +
+        '<div class="card live-timer"><div class="lt-row"><div><span class="caption" id="lv-blabel">Noch</span><span class="lt-time num" id="lv-block">' + b.minutes + ':00</span></div>' +
+        '<button class="btn btn-secondary lt-pause" data-action="live-pause">' + (live.pausedAt ? 'Weiter' : 'Pause') + '</button></div>' +
+        '<div class="lv-track"><div class="lv-fill" id="lv-bar"></div></div></div>' +
+        measureHTML(ex, blk);
+      foot = '<div class="btn-row"' + (live.i === 0 ? ' style="grid-template-columns:1fr"' : '') + '>' + (live.i > 0 ? '<button class="btn btn-secondary" data-action="live-prev">Zurück</button>' : '') +
+        '<button class="btn btn-primary" data-action="live-next">' + (live.i === n - 1 ? 'Zum Abschluss' : 'Nächste Übung') + '</button></div>';
+    } else {
+      var mins = Math.max(1, Math.round(totalMs() / 60000));
+      body = '<p class="caption">Abschluss</p><h2 class="sheet-title">Stark, fertig!</h2>' +
+        '<p class="subhead">Kontrollier die Werte und speichere die Einheit. Erst dann zählt sie als erledigt.</p>' +
+        '<div class="card-group" style="margin-top:14px">' + s.exercises.map(function (b, k) {
+          var ex = EX[b.exId], blk = live.blocks[k], best = bestOf(ex, blk.attempts), rec = best != null && isRecord(ex, blk.variant, best);
+          return '<div class="row"><span class="row-main"><span class="row-title">' + esc(ex.name) + '</span><span class="row-sub">' + VAR_LABEL[blk.variant] +
+            (blk.attempts.length > 1 ? ' · ' + blk.attempts.length + ' Versuche, bester zählt' : '') + '</span>' + (rec ? '<span class="row-badge"><span class="badge erledigt">' + I.check + '<span>Neuer Bestwert</span></span></span>' : '') + '</span>' +
+            '<span class="num" style="font-weight:700;flex:none">' + (best != null ? esc(formatValue(ex, best)) : '<span class="muted" style="font-weight:500">kein Messwert</span>') + '</span></div>';
+        }).join('') + '</div>' +
+        '<div class="field"><label for="lv-date">Datum</label><input class="input" type="date" id="lv-date" value="' + todayISO() + '"></div>' +
+        '<div class="field"><label for="lv-dur">Dauer (gemessen)</label><div class="input-unit"><input class="input num" id="lv-dur" type="text" inputmode="numeric" maxlength="3" value="' + mins + '"><span class="unit">Minuten</span></div><p class="error" id="lv-e-dur" hidden></p></div>' +
+        '<div class="field"><span class="label">Intensität</span><div class="seg-group" id="lv-int">' + INTENSITIES.map(function (it) { return '<button type="button" class="seg" data-action="lv-int" data-value="' + it + '" aria-pressed="false">' + INT_LABEL[it] + '</button>'; }).join('') + '</div><p class="error" id="lv-e-int" hidden></p></div>' +
+        '<div class="field"><label for="lv-note">Notiz (optional)</label><textarea class="input" id="lv-note" maxlength="2000" rows="3" placeholder="Was lief gut? Was willst du üben?"></textarea></div>' +
+        '<button class="link-btn" style="margin-top:16px" data-action="live-discard">Training verwerfen</button>';
+      foot = '<div class="btn-row"><button class="btn btn-secondary" data-action="live-back">Zurück</button><button class="btn btn-primary" data-action="live-save">Einheit speichern</button></div>';
+    }
+    // Eingaben im Abschluss beim Neuzeichnen behalten
+    var keep = {};
+    ['lv-date', 'lv-dur', 'lv-note'].forEach(function (id) { var x = document.getElementById(id); if (x) keep[id] = x.value; });
+    var keepInt = $('#lv-int [aria-pressed="true"]');
+    el.innerHTML = head + '<div class="live-body">' + body + '</div><div class="live-foot">' + foot + '</div>';
+    Object.keys(keep).forEach(function (id) { var x = document.getElementById(id); if (x) x.value = keep[id]; });
+    if (keepInt) { var kb = $('#lv-int [data-value="' + keepInt.dataset.value + '"]'); if (kb) kb.setAttribute('aria-pressed', 'true'); }
+    startAnims(el);
+    liveTick();
+  }
+
+  function liveTick() {
+    if (!live) return;
+    var s = sessionById(live.sid), now = Date.now();
+    var tot = $('#lv-total'); if (tot) tot.textContent = clock(totalMs());
+    if (live.i < s.exercises.length) {
+      var plan = s.exercises[live.i].minutes * 60000, rem = plan - blockMs();
+      var bt = $('#lv-block'), bl = $('#lv-blabel'), bar = $('#lv-bar');
+      if (bt) { bt.textContent = (rem < 0 ? '+' : '') + clock(rem); bt.classList.toggle('over', rem < 0); }
+      if (bl) bl.textContent = live.pausedAt ? 'Pausiert' : rem < 0 ? 'Zeit um, weiter, wenn du bereit bist' : 'Noch';
+      if (bar) bar.style.transform = 'scaleX(' + Math.min(1, Math.max(0, 1 - rem / plan)).toFixed(4) + ')';
+      if (rem <= 0 && !live.beeped && !live.pausedAt) { live.beeped = true; saveLive(); beep(660, 0.25); setTimeout(function () { beep(880, 0.4); }, 280); }
+    }
+    if (!lm) return;
+    var big = $('#lm-big');
+    if (lm.kind === 'timed' && lm.phase === 'count') {
+      var left = 3 - Math.floor((now - lm.t0) / 1000);
+      if (left !== lm.last) { lm.last = left; if (left > 0) beep(600, 0.1); }
+      if (left <= 0) { lm.phase = 'run'; lm.t0 = now; lm.switched = false; beep(1000, 0.25); renderLive(); return; }
+      if (big) big.textContent = left;
+    } else if (lm.kind === 'timed' && lm.phase === 'run') {
+      var ex = EX[sessionById(live.sid).exercises[live.i].exId], T = ex.measure.timer, r = T - (now - lm.t0) / 1000;
+      if (ex.measure.switchAt && !lm.switched && T - r >= ex.measure.switchAt) {
+        lm.switched = true; beep(900, 0.2); setTimeout(function () { beep(900, 0.2); }, 250);
+        var sub = $('#lm-sub'); if (sub) sub.textContent = 'Fuss wechseln!';
+      }
+      if (r <= 0) { lm.phase = 'enter'; beep(880, 0.6); renderLive(); var inp = $('#lm-in'); if (inp) inp.focus(); return; }
+      if (big) big.textContent = Math.ceil(r);
+    } else if (lm.kind === 'sw' && lm.phase === 'run') {
+      if (big) big.innerHTML = fmtNum((now - lm.t0) / 1000) + '<small> s</small>';
+    }
+  }
+
+  function addAttempt(v) {
+    var s = sessionById(live.sid), ex = EX[s.exercises[live.i].exId], blk = live.blocks[live.i];
+    if (ex.measure.type === 'scale') blk.attempts = [v]; else blk.attempts.push(v);
+    if (blk.attempts.length > 20) blk.attempts.shift();
+    lm = null;
+    saveLive();
+    renderLive();
+    haptic();
+    toast(isRecord(ex, blk.variant, v) ? 'Neuer Bestwert: ' + formatValue(ex, v) : 'Gespeichert: ' + formatValue(ex, v));
+  }
+  function readLmInput(ex) {
+    var inp = $('#lm-in'), err = $('#lm-err'), raw = inp ? inp.value.trim() : '', msg = null, v = null;
+    if (ex.measure.type === 'seconds') {
+      var st = raw.replace(',', '.');
+      if (!/^\d{1,3}(\.\d)?$/.test(st)) msg = 'Gib Sekunden ein, zum Beispiel 18 oder 18,5.';
+      else if (ex.measure.better === 'lower' && parseFloat(st) === 0) msg = 'Die Zeit muss grösser als 0 sein.';
+      else v = parseFloat(st);
+    } else {
+      if (!/^\d{1,3}$/.test(raw)) msg = 'Gib eine ganze Zahl von 0 bis 999 ein.'; else v = parseInt(raw, 10);
+    }
+    if (err) { err.textContent = msg || ''; err.hidden = !msg; }
+    if (inp) inp.classList.toggle('invalid', !!msg);
+    return msg ? null : v;
+  }
+
+  function liveAction(a, t) {
+    if (!live) return false;
+    var s = sessionById(live.sid), n = s.exercises.length;
+    var ex = live.i < n ? EX[s.exercises[live.i].exId] : null, blk = live.blocks[live.i];
+    switch (a) {
+      case 'live-pause':
+        if (live.pausedAt) { var d = Date.now() - live.pausedAt; live.pAcc += d; live.bAcc += d; live.pausedAt = null; }
+        else live.pausedAt = Date.now();
+        saveLive(); renderLive(); return true;
+      case 'live-var': blk.variant = t.dataset.value; lm = null; saveLive(); renderLive(); return true;
+      case 'live-next': goBlock(live.i + 1); return true;
+      case 'live-prev': goBlock(live.i - 1); return true;
+      case 'live-end': live.ret = live.i; goBlock(n); return true;
+      case 'live-back': goBlock(Math.min(live.ret || 0, n - 1)); return true;
+      case 'lv-int':
+        $all('#lv-int .seg').forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); });
+        var ei = $('#lv-e-int'); if (ei) ei.hidden = true;
+        return true;
+      case 'live-discard':
+        confirmDialog({ title: 'Training verwerfen?', text: 'Die Zeit und alle Messungen dieser Einheit gehen verloren.', ok: 'Verwerfen', danger: true }).then(function (ok) {
+          if (!ok) return;
+          live = null; lm = null; saveLive(); closeLive(); refresh();
+        });
+        return true;
+      case 'live-save': saveLive2(); return true;
+      case 'lm-start': ensureAudio(); lm = { kind: 'timed', phase: 'count', t0: Date.now(), last: 4 }; renderLive(); return true;
+      case 'lm-cancel': lm = null; renderLive(); return true;
+      case 'lm-sw-start': ensureAudio(); beep(1000, 0.12); lm = { kind: 'sw', phase: 'run', t0: Date.now() }; renderLive(); return true;
+      case 'lm-sw-stop':
+        lm.val = Math.round((Date.now() - lm.t0) / 100) / 10; lm.phase = 'done'; beep(700, 0.12);
+        if (lm.val > 999) lm.val = 999;
+        renderLive(); return true;
+      case 'lm-save': { var v = readLmInput(ex); if (v != null) addAttempt(v); return true; }
+      case 'lm-step': {
+        var inp = $('#lm-in'); if (!inp) return true;
+        var cur = parseFloat(inp.value.replace(',', '.')) || 0, step = ex.measure.type === 'seconds' ? 0.1 : 1;
+        var nv = Math.max(0, Math.min(999, Math.round((cur + step * +t.dataset.dir) * 10) / 10));
+        inp.value = ex.measure.type === 'seconds' ? fmtNum(nv) : String(Math.round(nv));
+        return true;
+      }
+      case 'lm-hit': case 'lm-miss': {
+        if (!lm || lm.kind !== 'ratio') lm = { kind: 'ratio', seq: [] };
+        lm.seq.push(a === 'lm-hit');
+        if (lm.seq.length >= (ex.measure.attempts || 10)) {
+          var h = lm.seq.filter(Boolean).length, at = lm.seq.length;
+          addAttempt({ hits: h, att: at });
+        } else renderLive();
+        return true;
+      }
+      case 'lm-undo': if (lm && lm.seq) lm.seq.pop(); renderLive(); return true;
+      case 'lm-ratio-save':
+        if (lm && lm.seq && lm.seq.length) addAttempt({ hits: lm.seq.filter(Boolean).length, att: lm.seq.length });
+        return true;
+      case 'lm-scale': addAttempt(+t.dataset.value); return true;
+      case 'lm-del': blk.attempts.pop(); saveLive(); renderLive(); return true;
+    }
+    return false;
+  }
+
+  function saveLive2() {
+    var s = sessionById(live.sid), root = $('#live');
+    var date = $('#lv-date', root).value, durIn = $('#lv-dur', root), dur = durIn.value.trim();
+    var errs = 0;
+    if (!isISO(date)) { $('#lv-date', root).classList.add('invalid'); errs++; }
+    var eDur = $('#lv-e-dur', root);
+    if (!/^\d{1,3}$/.test(dur) || +dur < 1 || +dur > 600) { eDur.textContent = 'Gib eine Zahl von 1 bis 600 ein.'; eDur.hidden = false; durIn.classList.add('invalid'); errs++; }
+    else { eDur.hidden = true; durIn.classList.remove('invalid'); }
+    var ib = $('#lv-int [aria-pressed="true"]', root), eInt = $('#lv-e-int', root);
+    if (!ib) { eInt.textContent = 'Wähle die tatsächliche Intensität.'; eInt.hidden = false; errs++; }
+    if (errs) { toast('Bitte prüf die markierten Felder.', true); return; }
+    var entries = s.exercises.map(function (b, k) {
+      var ex = EX[b.exId], blk = live.blocks[k], best = bestOf(ex, blk.attempts);
+      var en = { exId: b.exId, variant: blk.variant, value: best };
+      if (blk.attempts.length) en.attempts = blk.attempts.slice();
+      return en;
+    });
+    var write = function () {
+      var existing = logFor(s.id), now = new Date().toISOString();
+      var log = { id: existing ? existing.id : uid('l'), sessionId: s.id, date: date, duration: parseInt(dur, 10), intensity: ib.dataset.value,
+        note: $('#lv-note', root).value.trim(), entries: entries, createdAt: existing ? existing.createdAt : now, updatedAt: now };
+      if (existing) state.logs[state.logs.indexOf(existing)] = log; else state.logs.push(log);
+      s.status = 'erledigt';
+      if (!save()) return;
+      haptic();
+      live = null; lm = null; saveLive();
+      closeLive();
+      refresh();
+      toast('Einheit gespeichert');
+    };
+    if (logFor(s.id)) {
+      confirmDialog({ title: 'Eintrag ersetzen?', text: 'Für diese Einheit gibt es schon einen Protokolleintrag. Er wird durch dieses Training ersetzt.', ok: 'Ersetzen' }).then(function (ok) { if (ok) write(); });
+    } else write();
   }
 
   /* ---------- Tab-Leiste: Ruhe-Pille und Glaslinse ---------- */
@@ -1787,6 +2180,7 @@
   // Datumswechsel (App bleibt über Mitternacht offen)
   var lastDay = todayISO();
   document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible' && live) { lockScreen(); liveTick(); }
     if (document.visibilityState === 'visible' && todayISO() !== lastDay) { lastDay = todayISO(); weekOffset = 0; refresh(); }
   });
 
@@ -1797,7 +2191,9 @@
   refreshAuto();
   save();
   renderBanner();
+  live = loadLive();
   renderCockpit();
+  if (live) openLive();
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', function () {

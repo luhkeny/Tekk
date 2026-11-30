@@ -35,6 +35,7 @@
         schwer: 'Hohes Tempo, Blick dauernd hoch, nach je 4 Kontakten eine halbe Drehung mit der Sohle.'
       },
       measure: {
+        timer: 60,
         type: 'scale',
         label: 'Sicherheit',
         unit: '',
@@ -58,6 +59,7 @@
         schwer: 'Wurf über Kopfhöhe, abwechselnd mit Oberschenkel und Fuss annehmen.'
       },
       measure: {
+        attempts: 10,
         type: 'ratio',
         label: 'Saubere Annahmen',
         unit: '',
@@ -81,6 +83,7 @@
         schwer: 'Während des Tippens langsam einmal ganz um den Ball herum drehen.'
       },
       measure: {
+        timer: 30,
         type: 'count',
         label: 'Kontakte in 30 s',
         unit: 'Kontakte',
@@ -104,6 +107,7 @@
         schwer: 'Während des Pendelns 1 m vor und zurück wandern, Blick hoch.'
       },
       measure: {
+        timer: 30,
         type: 'count',
         label: 'Kontakte in 30 s',
         unit: 'Kontakte',
@@ -128,6 +132,7 @@
         schwer: 'Hohes Tempo ohne Pause, Blick so oft wie möglich hoch.'
       },
       measure: {
+        timer: 60,
         type: 'scale',
         label: 'Sicherheit',
         unit: '',
@@ -151,6 +156,7 @@
         schwer: 'Hohes Tempo und nach je 4 Kontakten den Fuss wechseln.'
       },
       measure: {
+        timer: 60, switchAt: 30,
         type: 'count',
         label: 'Kontakte in 2 × 30 s',
         unit: 'Kontakte',
@@ -174,6 +180,7 @@
         schwer: 'Bei jedem Schieben 30 cm vorwärts gehen, am Ende der Bahn rückwärts zurück.'
       },
       measure: {
+        timer: 30,
         type: 'count',
         label: 'Wiederholungen in 30 s',
         unit: 'Wdh.',
@@ -197,6 +204,7 @@
         schwer: 'Reihenfolge rechter Fuss, linker Fuss, rechter Oberschenkel, linker Oberschenkel.'
       },
       measure: {
+        tries: 5,
         type: 'count',
         label: 'Längste Serie',
         unit: 'Kontakte',
@@ -220,6 +228,7 @@
         schwer: 'Nur Füsse, der Ball bleibt unter Kniehöhe.'
       },
       measure: {
+        tries: 3,
         type: 'seconds',
         label: 'Dauer',
         unit: 's',
@@ -243,6 +252,7 @@
         schwer: 'Gleicher Aufbau wie Standard, aber nur mit dem schwächeren Fuss.'
       },
       measure: {
+        tries: 3,
         type: 'seconds',
         label: 'Zeit für den Parcours',
         unit: 's',
@@ -266,6 +276,7 @@
         schwer: 'Gleicher Aufbau wie Standard, aber nur mit der Aussenseite.'
       },
       measure: {
+        timer: 60,
         type: 'count',
         label: 'Vollständige Achter in 60 s',
         unit: 'Achter',
@@ -289,6 +300,7 @@
         schwer: 'Nach dem Zurückziehen den Ball mit der Innenseite hinter dem Standbein durchspielen.'
       },
       measure: {
+        tries: 2,
         type: 'seconds',
         label: 'Zeit für 6 Wenden',
         unit: 's',
@@ -313,6 +325,7 @@
         schwer: 'Doppelter Übersteiger: zuerst mit dem einen, dann mit dem anderen Fuss, dann wegziehen.'
       },
       measure: {
+        attempts: 10,
         type: 'ratio',
         label: 'Saubere Übersteiger',
         unit: '',
@@ -336,6 +349,7 @@
         schwer: 'Passlinie 3 m, jeder Pass direkt ohne Stoppen.'
       },
       measure: {
+        attempts: 20,
         type: 'ratio',
         label: 'Treffer',
         unit: '',
@@ -359,6 +373,7 @@
         schwer: 'Härterer Pass und Mitnahme mit der Aussenseite.'
       },
       measure: {
+        attempts: 10,
         type: 'ratio',
         label: 'Saubere Mitnahmen',
         unit: '',
