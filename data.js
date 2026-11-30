@@ -115,16 +115,17 @@
       id: 'vzug',
       name: 'V-Zug',
       area: 'ballhandling',
-      cue: 'Ball mit der Sohle zurückziehen und mit der Innenseite schräg nach vorn spielen.',
+      cue: 'Ball mit der Sohle schräg nach vorn rausrollen und schräg zurückziehen, abwechselnd links und rechts.',
       steps: [
-        'Aufbau: Du brauchst eine Fläche von etwa 2 × 2 m.',
-        'Zieh den Ball mit der rechten Sohle zurück und spiel ihn mit der rechten Innenseite schräg nach vorn links.',
-        'Übernimm den Ball mit links und mach dasselbe zur anderen Seite. Die Spur des Balls bildet ein V.',
-        'Halte den Ball nah am Körper und bleib auf den Fussballen.'
+        'Aufbau: Leg eine flache Markierung (oder einen Kegel) etwa 50 cm vor dich. Der Ball liegt in der Mitte zwischen deinen Füssen.',
+        'Roll den Ball mit der linken Sohle schräg nach vorn links raus, bis er neben der Markierung liegt.',
+        'Zieh ihn mit derselben Sohle schräg zurück in die Mitte.',
+        'Jetzt die rechte Seite: mit der rechten Sohle schräg nach vorn rechts rausrollen und zurückziehen. Die beiden Wege bilden ein V, die Markierung liegt in der Öffnung.',
+        'Bleib auf den Fussballen, Knie leicht gebeugt. Der Ball berührt die Markierung nie.'
       ],
       variants: {
-        leicht: 'Langsam und mit kurzer Pause nach jeder Seite.',
-        schwer: 'Mit der Aussenseite statt der Innenseite wegspielen, höheres Tempo.'
+        leicht: 'Langsam, nach jedem Rausrollen und Zurückziehen kurz anhalten.',
+        schwer: 'Hohes Tempo ohne Pause zwischen den Seiten, Blick so oft wie möglich hoch.'
       },
       measure: {
         type: 'scale',
@@ -410,15 +411,15 @@
       ball: [[0,54,76],[.5,66,76],[1,54,76]],
       L: [[0,47,78],[.08,49,78],[.25,46,78],[1,47,78]],
       R: [[0,73,78],[.5,73,78],[.58,71,78],[.75,74,78],[1,73,78]] },
-    vzug: { dur: 3600, hits: [.1,.34,.6,.84],
-      nopath: true,
-      arrows: [{ p: [[73,55],[66,69]], on: [.08,.3] }, { p: [[62,73],[50,61]], on: [.32,.5] },
-               { p: [[47,55],[54,69]], on: [.58,.8], alt: true }, { p: [[58,73],[70,61]], on: [.82,.98], alt: true }],
-      labels: [{ x: 85, y: 68, t: '1 ziehen', on: [.08,.3] }, { x: 44, y: 76, t: '2 vorlegen', on: [.32,.5] },
-               { x: 35, y: 68, t: '1 ziehen', on: [.58,.8], alt: true }, { x: 76, y: 76, t: '2 vorlegen', on: [.82,.98], alt: true }],
-      ball: [[0,72,56],[.1,72,56],[.28,64,72],[.34,64,72],[.48,48,56],[.6,48,56],[.78,56,72],[.84,56,72],[.98,72,56],[1,72,56]],
-      R: [[0,78,86],[.1,72,57],[.28,64,73],[.34,71,75],[.42,63,67],[.52,78,86],[1,78,86]],
-      L: [[0,42,86],[.5,42,86],[.6,48,57],[.78,56,73],[.84,49,75],[.92,57,67],[1,42,86]] },
+    vzug: { dur: 3200, hits: [.04,.27,.54,.77], marker: [60,54], nopath: true,
+      arrows: [{ p: [[57,71],[48,61]], on: [.03,.22] }, { p: [[45,62],[54,72]], on: [.26,.45] },
+               { p: [[63,71],[72,61]], on: [.53,.72], alt: true }, { p: [[75,62],[66,72]], on: [.76,.95], alt: true }],
+      labels: [{ x: 60, y: 97, t: '1 links rausrollen', on: [.03,.22] }, { x: 60, y: 97, t: '2 links zurückziehen', on: [.26,.45] },
+               { x: 60, y: 97, t: '3 rechts rausrollen', on: [.53,.72], alt: true }, { x: 60, y: 97, t: '4 rechts zurückziehen', on: [.76,.95], alt: true }],
+      // Draufsicht: links und rechts je ein Arm des V, immer mit der Sohle
+      ball: [[0,60,74],[.04,60,74],[.22,46,58],[.27,46,58],[.45,60,74],[.54,60,74],[.72,74,58],[.77,74,58],[.95,60,74],[1,60,74]],
+      L: [[0,50,84],[.04,59,77],[.22,46,61],[.27,46,61],[.45,59,77],[.5,48,86],[.96,48,86],[1,50,84]],
+      R: [[0,72,86],[.5,72,86],[.54,61,77],[.72,74,61],[.77,74,61],[.95,61,77],[1,72,86]] },
     sohle_wiegen: { dur: 1400,
       ball: [[0,60,66],[.5,72,66],[1,60,66]],
       R: [[0,60,68],[.5,72,68],[1,60,68]],
