@@ -690,8 +690,8 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
   background: radial-gradient(closest-side, rgba(255, 255, 255, 0.32), rgba(255, 255, 255, 0));
   mix-blend-mode: screen;
 }
-.lens-row .tab { color: rgba(255, 255, 255, 0.85); transition: none; }
-.lens-row .tab[aria-current="page"] { color: var(--accent); }
+/* Alles unter der Linse leuchtet in der Akzentfarbe, auch zwei halbe Tabs */
+.lens-row .tab { color: var(--accent); transition: none; }
 .tabbar.scrubbing .tab:active { transform: none; }
 .haptic { position: fixed; left: -100px; top: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 
