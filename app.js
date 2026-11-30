@@ -275,6 +275,7 @@
     a.ball.forEach(function (f) { inc(f[1], f[2] - 9 * (f[3] || 0), 10 + 4 * (f[3] || 0)); });
     ['L', 'R', 'P'].forEach(function (k) { (a[k] || []).forEach(function (f) { inc(f[1], f[2], 11); }); });
     (a.cones || []).forEach(function (c) { inc(c[0], c[1], 8); });
+    if (a.marker) inc(a.marker[0], a.marker[1], 7);
     var cues = mode === 'guide';
     if (cues) {
       (a.arrows || []).forEach(function (ar) { ar.p.forEach(function (q) { inc(q[0], q[1], 4); }); });
@@ -290,25 +291,26 @@
     (a.cones || []).forEach(function (c) {
       g += '<path d="M' + (c[0] - 4) + ' ' + (c[1] + 4) + 'L' + c[0] + ' ' + (c[1] - 5) + 'L' + (c[0] + 4) + ' ' + (c[1] + 4) + 'Z" fill="#7ED957" stroke="#0F3D2A" stroke-width="0.9" stroke-linejoin="round"/>';
     });
+    if (a.marker) g += '<ellipse cx="' + a.marker[0] + '" cy="' + a.marker[1] + '" rx="5.5" ry="3" fill="#7ED957" stroke="#0F3D2A" stroke-width="0.8"/>';
     var cut = a.fade ? a.fade[0] : 1;
     var pts = a.ball.filter(function (f) { return f[0] <= cut; }).map(function (f) { return f[1] + ',' + f[2]; }).join(' ');
     if (!a.nopath) g += '<polyline points="' + pts + '" fill="none" stroke="#0F3D2A" stroke-opacity="0.3" stroke-width="1.2" stroke-dasharray="2 3" stroke-linecap="round" stroke-linejoin="round"/>';
     // Richtungspfeile mit Spitze und kurze Beschriftungen
     // In der Anleitung erscheinen sie synchron zum Schritt; im Standbild nur die erste Hälfte
-    var still = reduceMotion.matches;
+    var still = reduceMotion.matches, top = '';
     (cues ? a.arrows || [] : []).forEach(function (cue) {
       if (still && cue.alt) return;
       var ar = cue.p, e = ar[ar.length - 1], q = ar[ar.length - 2];
       var dx = e[0] - q[0], dy = e[1] - q[1], ln = Math.sqrt(dx * dx + dy * dy) || 1;
       dx /= ln; dy /= ln;
       var hx = e[0] - dx * 3.4, hy = e[1] - dy * 3.4;
-      g += '<g class="a-cue" data-on="' + cue.on.join(',') + '"' + (still ? '' : ' opacity="0"') + '>' +
+      top += '<g class="a-cue" data-on="' + cue.on.join(',') + '"' + (still ? '' : ' opacity="0"') + '>' +
         '<polyline points="' + ar.map(function (q) { return q[0] + ',' + q[1]; }).join(' ') + '" fill="none" stroke="#2A7A18" stroke-opacity="0.75" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>' +
         '<path d="M' + e[0] + ' ' + e[1] + 'L' + (hx - dy * 2.2).toFixed(1) + ' ' + (hy + dx * 2.2).toFixed(1) + 'L' + (hx + dy * 2.2).toFixed(1) + ' ' + (hy - dx * 2.2).toFixed(1) + 'Z" fill="#2A7A18" fill-opacity="0.85"/></g>';
     });
     (cues ? a.labels || [] : []).forEach(function (lb) {
       if (still && lb.alt) return;
-      g += '<text class="a-cue" data-on="' + lb.on.join(',') + '"' + (still ? '' : ' opacity="0"') + ' x="' + lb.x + '" y="' + lb.y + '" text-anchor="middle" font-size="4.6" font-weight="700" fill="#2A7A18" font-family="-apple-system, system-ui, sans-serif">' + esc(lb.t) + '</text>';
+      top += '<text class="a-cue" data-on="' + lb.on.join(',') + '"' + (still ? '' : ' opacity="0"') + ' x="' + lb.x + '" y="' + lb.y + '" text-anchor="middle" font-size="4.6" font-weight="700" fill="#2A7A18" font-family="-apple-system, system-ui, sans-serif">' + esc(lb.t) + '</text>';
     });
     var scene = '';
     if (a.P) scene += '<g class="a-P" transform="' + attrPos(a.P[0]) + '"><circle r="7" fill="#0F3D2A"/><circle r="3" fill="#3B7A5B"/></g>';
@@ -319,7 +321,7 @@
       scene += '<g class="a-' + k + '" transform="' + attrPos(a[k][0]) + '"><rect x="-3.8" y="-8" width="7.6" height="16" rx="3.8" fill="' + (k === 'R' ? '#0F3D2A' : '#3B7A5B') + '" fill-opacity="0.9"/>' +
         '<text y="2" text-anchor="middle" font-size="5.5" font-weight="700" fill="#fff" font-family="-apple-system, system-ui, sans-serif">' + k + '</text></g>';
     });
-    return '<svg class="ex-anim' + (mode === 'static' ? ' static' : '') + '" data-ex="' + ex.id + '" viewBox="' + vb + '" role="img" aria-label="Skizze: ' + esc(ex.name) + '">' + g + '<g class="a-scene">' + scene + '</g></svg>';
+    return '<svg class="ex-anim' + (mode === 'static' ? ' static' : '') + '" data-ex="' + ex.id + '" viewBox="' + vb + '" role="img" aria-label="Skizze: ' + esc(ex.name) + '">' + g + '<g class="a-scene">' + scene + '</g>' + top + '</svg>';
   }
   function pulseFrames(times, peak) {
     var pts = [[0, times.indexOf(0) !== -1 ? peak : 0], [1, times.indexOf(0) !== -1 ? peak : 0]];
