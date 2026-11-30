@@ -261,6 +261,75 @@
       (withButton ? '<button class="btn btn-primary" style="margin-top:14px" data-action="log-next">Einheit erfassen</button>' : '') + '</div>';
   }
 
+  /* ---------- Animierte Übungsskizzen (Draufsicht) ---------- */
+  function bpos(f) { var h = f[3] || 0; return 'translate(' + f[1] + 'px,' + (f[2] - 9 * h) + 'px) scale(' + (1 + 0.55 * h) + ')'; }
+  function fpos(f) { return 'translate(' + f[1] + 'px,' + f[2] + 'px)'; }
+  function attrPos(f, ball) { var h = ball ? (f[3] || 0) : 0; return 'translate(' + f[1] + ' ' + (f[2] - 9 * h) + ')' + (ball ? ' scale(' + (1 + 0.55 * h) + ')' : ''); }
+  function exAnimSVG(ex, mode) {
+    var a = ex.anim;
+    if (!a) return '';
+    var hasH = a.ball.some(function (f) { return f[3]; });
+    // Ausschnitt auf den Bewegungsbereich zoomen, damit Ball und Füsse gross genug sind
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    function inc(x, y, m) { x0 = Math.min(x0, x - m); y0 = Math.min(y0, y - m); x1 = Math.max(x1, x + m); y1 = Math.max(y1, y + m); }
+    a.ball.forEach(function (f) { inc(f[1], f[2] - 9 * (f[3] || 0), 10 + 4 * (f[3] || 0)); });
+    ['L', 'R', 'P'].forEach(function (k) { (a[k] || []).forEach(function (f) { inc(f[1], f[2], 11); }); });
+    (a.cones || []).forEach(function (c) { inc(c[0], c[1], 8); });
+    if (a.wall) inc(60, 0, 2);
+    var size = Math.max(52, x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    var vb = (cx - size / 2).toFixed(1) + ' ' + (cy - size / 2).toFixed(1) + ' ' + size.toFixed(1) + ' ' + size.toFixed(1);
+    var g = '<rect x="-200" y="-200" width="520" height="520" fill="#EAF4E4"/>';
+    if (a.wall) g += '<rect x="-200" y="-200" width="520" height="208" fill="#C5D1C9"/><path d="M-200 8.5H320" stroke="#8FA096" stroke-width="1"/><text x="' + (cx - size / 2 + 4).toFixed(1) + '" y="6" font-size="5" font-weight="700" fill="#5F7268" font-family="-apple-system, system-ui, sans-serif">WAND</text>';
+    if (a.target) g += '<rect class="a-target" x="48" y="3" width="24" height="5" rx="1" fill="#7ED957" fill-opacity="0.35" stroke="#2A7A18" stroke-width="1.2"/>';
+    if (a.line) g += '<path d="M44 ' + a.line + 'H76" stroke="#0F3D2A" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="3 2"/>';
+    (a.cones || []).forEach(function (c) {
+      g += '<path d="M' + (c[0] - 4) + ' ' + (c[1] + 4) + 'L' + c[0] + ' ' + (c[1] - 5) + 'L' + (c[0] + 4) + ' ' + (c[1] + 4) + 'Z" fill="#7ED957" stroke="#0F3D2A" stroke-width="0.9" stroke-linejoin="round"/>';
+    });
+    var cut = a.fade ? a.fade[0] : 1;
+    var pts = a.ball.filter(function (f) { return f[0] <= cut; }).map(function (f) { return f[1] + ',' + f[2]; }).join(' ');
+    g += '<polyline points="' + pts + '" fill="none" stroke="#0F3D2A" stroke-opacity="0.3" stroke-width="1.2" stroke-dasharray="2 3" stroke-linecap="round" stroke-linejoin="round"/>';
+    var scene = '';
+    if (a.P) scene += '<g class="a-P" transform="' + attrPos(a.P[0]) + '"><circle r="7" fill="#0F3D2A"/><circle r="3" fill="#3B7A5B"/></g>';
+    if (hasH) scene += '<ellipse class="a-sh" rx="5" ry="2" fill="#000" opacity="0.22" transform="' + attrPos(a.ball[0]) + '"/>';
+    scene += '<g class="a-ball" transform="' + attrPos(a.ball[0], true) + '"><circle class="a-hit" r="8.5" fill="none" stroke="#2A7A18" stroke-width="1.6" opacity="0"/><circle r="5.5" fill="#fff" stroke="#0F3D2A" stroke-width="1.2"/><path d="M0 -2.2L2.1 -0.7L1.3 1.8H-1.3L-2.1 -0.7Z" fill="#0F3D2A"/></g>';
+    ['L', 'R'].forEach(function (k) {
+      if (!a[k]) return;
+      scene += '<g class="a-' + k + '" transform="' + attrPos(a[k][0]) + '"><rect x="-3.8" y="-8" width="7.6" height="16" rx="3.8" fill="' + (k === 'R' ? '#0F3D2A' : '#3B7A5B') + '" fill-opacity="0.9"/>' +
+        '<text y="2" text-anchor="middle" font-size="5.5" font-weight="700" fill="#fff" font-family="-apple-system, system-ui, sans-serif">' + k + '</text></g>';
+    });
+    return '<svg class="ex-anim' + (mode === 'static' ? ' static' : '') + '" data-ex="' + ex.id + '" viewBox="' + vb + '" role="img" aria-label="Skizze: ' + esc(ex.name) + '">' + g + '<g class="a-scene">' + scene + '</g></svg>';
+  }
+  function pulseFrames(times, peak) {
+    var pts = [[0, times.indexOf(0) !== -1 ? peak : 0], [1, times.indexOf(0) !== -1 ? peak : 0]];
+    times.forEach(function (t) { if (t > 0.03) pts.push([t - 0.03, 0]); pts.push([t, peak]); if (t + 0.14 < 1) pts.push([t + 0.14, 0]); });
+    pts.sort(function (x, y) { return x[0] - y[0]; });
+    var out = [];
+    pts.forEach(function (p) { if (!out.length || p[0] > out[out.length - 1].offset + 0.0005) out.push({ offset: p[0], opacity: p[1] }); });
+    return out;
+  }
+  var animIO = ('IntersectionObserver' in window) ? new IntersectionObserver(function (entries) {
+    entries.forEach(function (en) {
+      (en.target._anims || []).forEach(function (an) { if (en.isIntersecting) an.play(); else an.pause(); });
+    });
+  }) : null;
+  function startAnims(root) {
+    if (reduceMotion.matches || !root) return; // Bewegung reduzieren: Standbild mit Ballspur
+    $all('svg.ex-anim:not(.static):not([data-started])', root).forEach(function (svg) {
+      svg.setAttribute('data-started', '');
+      var a = EX[svg.dataset.ex].anim, o = { duration: a.dur, iterations: Infinity };
+      var list = [];
+      function run(sel, kfs) { var el = $(sel, svg); if (el) list.push(el.animate(kfs, o)); }
+      run('.a-ball', a.ball.map(function (f) { return { offset: f[0], transform: bpos(f), easing: 'ease-in-out' }; }));
+      if ($('.a-sh', svg)) run('.a-sh', a.ball.map(function (f) { var h = f[3] || 0; return { offset: f[0], transform: fpos(f) + ' scale(' + (1 - 0.4 * h) + ')', opacity: 0.22 - 0.12 * h, easing: 'ease-in-out' }; }));
+      ['L', 'R', 'P'].forEach(function (k) { if (a[k]) run('.a-' + k, a[k].map(function (f) { return { offset: f[0], transform: fpos(f), easing: 'ease-in-out' }; })); });
+      if (a.hits) run('.a-hit', pulseFrames(a.hits, 0.9));
+      if (a.target) run('.a-target', [{ offset: 0, opacity: 1 }, { offset: Math.max(0.01, a.target - 0.02), opacity: 1 }, { offset: a.target, opacity: 0.3 }, { offset: Math.min(0.99, a.target + 0.12), opacity: 1 }, { offset: 1, opacity: 1 }]);
+      if (a.fade) run('.a-scene', [{ offset: 0, opacity: 1 }, { offset: a.fade[0], opacity: 1 }, { offset: (a.fade[0] + a.fade[1]) / 2, opacity: 0 }, { offset: a.fade[1], opacity: 0 }, { offset: 1, opacity: 1 }]);
+      svg._anims = list;
+      if (animIO) { list.forEach(function (an) { an.pause(); }); animIO.observe(svg); }
+    });
+  }
+
   /* ---------- Hero-Grafik ---------- */
   function heroSVG() {
     var stripes = '';
@@ -429,7 +498,7 @@
       '<p class="subhead" style="margin:-8px 0 14px">' + D.EXERCISES.length + ' Übungen für 3 × 4 m und eine Wand.</p>' +
       '<div class="chips" role="group" aria-label="Nach Technikbereich filtern">' + chips + '</div>' +
       '<div class="card-group">' + list.map(function (e) {
-        return '<button class="row" data-action="open-ex" data-id="' + e.id + '"><span class="lib-icon">' + I.ball.replace('<svg', '<svg style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round"') + '</span>' +
+        return '<button class="row" data-action="open-ex" data-id="' + e.id + '"><span class="lib-thumb">' + exAnimSVG(e, 'static') + '</span>' +
           '<span class="row-main"><span class="row-title">' + esc(e.name) + '</span><span class="row-sub">' + esc(AREA[e.area].name + ' · ' + e.measure.label) + '</span></span>' + I.chev + '</button>';
       }).join('') + '</div>';
   }
@@ -638,6 +707,7 @@
     body.scrollTop = st;
     $('.sheet', l.el).setAttribute('aria-label', r.title || 'Details');
     if (r.after) r.after(l.el);
+    startAnims(l.el);
   }
 
   function closeSheet() {
@@ -744,9 +814,8 @@
         '<div><span class="label">Empfohlene Variante</span><div class="seg-group">' + VARIANTS.map(function (v) {
           return '<button class="seg" data-action="variant" data-id="' + id + '" data-i="' + i + '" data-value="' + v + '" aria-pressed="' + (b.variant === v) + '">' + VAR_LABEL[v] + '</button>';
         }).join('') + '</div></div>' +
-        '<div><label class="label" for="swap-' + i + '">Übung tauschen</label><div class="select-wrap"><select class="input" id="swap-' + i + '" data-action="swap" data-id="' + id + '" data-i="' + i + '">' +
-        D.EXERCISES.map(function (e) { return '<option value="' + e.id + '"' + (e.id === b.exId ? ' selected' : '') + '>' + esc(e.name) + '</option>'; }).join('') +
-        '</select></div></div></div></div>';
+        '<div><span class="label">Übung tauschen</span><button class="picker-btn" data-action="pick-ex" data-id="' + id + '" data-i="' + i + '">' +
+        '<span class="pb-thumb">' + exAnimSVG(ex, 'static') + '</span><span class="pb-main"><span class="pb-title">' + esc(ex.name) + '</span><span class="pb-sub">Andere Übung wählen</span></span>' + I.chev + '</button></div></div></div>';
     }).join('');
 
     // Spieltag
@@ -827,6 +896,33 @@
     toast('Auf ' + fmtShort(v) + ' verschoben');
   }
 
+  /* ---------- Sheet: Übung wählen ---------- */
+  var pickFilter = 'all';
+  function openPicker(id, i) {
+    pickFilter = 'all';
+    openSheet({ render: function () { return pickerSheet(id, i); } });
+  }
+  function pickerSheet(id, i) {
+    var s = sessionById(id), cur = s.exercises[i].exId;
+    var chips = '<button class="chip" data-action="pick-filter" data-value="all" aria-pressed="' + (pickFilter === 'all') + '">Alle</button>' +
+      D.AREAS.map(function (a) { return '<button class="chip" data-action="pick-filter" data-value="' + a.id + '" aria-pressed="' + (pickFilter === a.id) + '">' + a.name + '</button>'; }).join('');
+    var list = D.EXERCISES.filter(function (e) { return pickFilter === 'all' || e.area === pickFilter; });
+    var body = '<p class="eyebrow">Block ' + (i + 1) + ' · Tag ' + s.day + '</p><h2 class="sheet-title">Übung wählen</h2>' +
+      '<p class="subhead" style="margin:4px 0 14px">Tippe auf eine Übung, um sie für diesen Block zu übernehmen.</p>' +
+      '<div class="chips" role="group" aria-label="Nach Technikbereich filtern">' + chips + '</div>' +
+      list.map(function (e) {
+        var isCur = e.id === cur;
+        return '<div class="pick-card' + (isCur ? ' current' : '') + '">' +
+          '<button class="pick-main" data-action="pick-choose" data-id="' + id + '" data-i="' + i + '" data-ex="' + e.id + '"' + (isCur ? ' aria-current="true"' : '') + '>' +
+          '<span class="pick-anim">' + exAnimSVG(e) + '</span>' +
+          '<span class="pick-text"><span class="caption">' + esc(AREA[e.area].name) + '</span><span class="pick-title">' + esc(e.name) + '</span>' +
+          '<span class="pick-cue">' + esc(e.cue) + '</span><span class="pick-measure">Messung: ' + esc(e.measure.label) + '</span></span></button>' +
+          '<div class="pick-foot">' + (isCur ? '<span class="badge erledigt">' + I.check + '<span>Aktuell gewählt</span></span>' : '<span></span>') +
+          '<button class="link-btn" data-action="open-ex" data-id="' + e.id + '">Anleitung</button></div></div>';
+      }).join('');
+    return { title: 'Block ' + (i + 1), body: body };
+  }
+
   /* ---------- Sheet: Übung ---------- */
   function openExercise(exId) {
     openSheet({ render: function () {
@@ -835,6 +931,7 @@
       var dirTxt = m.better === 'lower' ? 'Kürzer ist besser.' : m.type === 'seconds' ? 'Länger ist besser.' : 'Höher ist besser.';
       var body = '<p class="eyebrow">' + esc(AREA[ex.area].name) + '</p><h2 class="sheet-title">' + esc(ex.name) + '</h2>' +
         '<p class="subhead" style="margin-top:6px">' + esc(ex.cue) + '</p>' +
+        '<div class="card anim-hero">' + exAnimSVG(ex) + '<p class="footnote">Draufsicht · R = rechter Fuss, L = linker Fuss · gestrichelt = Weg des Balls</p></div>' +
         '<h3 class="section-title" style="font-size:20px">Anleitung</h3><div class="card"><ol class="steps">' + ex.steps.map(function (st) { return '<li><span>' + esc(st) + '</span></li>'; }).join('') + '</ol></div>' +
         '<h3 class="section-title" style="font-size:20px">Varianten</h3><div class="card">' +
         '<div class="variant"><span class="caption">Leichter</span><p>' + esc(ex.variants.leicht) + '</p></div>' +
@@ -1232,6 +1329,21 @@
         break;
       }
       case 'move': openMove(id); break;
+      case 'pick-ex': openPicker(id, +t.dataset.i); break;
+      case 'pick-filter':
+        pickFilter = t.dataset.value;
+        renderLayer(sheets[sheets.length - 1]);
+        break;
+      case 'pick-choose': {
+        var sp = sessionById(id), blk = sp.exercises[+t.dataset.i];
+        var changed = blk.exId !== t.dataset.ex;
+        blk.exId = t.dataset.ex;
+        if (changed) save();
+        closeSheet();
+        refresh();
+        if (changed) toast(EX[t.dataset.ex].name + ' übernommen');
+        break;
+      }
       case 'move-confirm': confirmMove(id); break;
       case 'match': toggleMatch(t.dataset.date); break;
       case 'deepen': deepen(id); break;
