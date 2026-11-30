@@ -1799,7 +1799,9 @@
     var keep = {};
     ['lv-date', 'lv-dur', 'lv-note'].forEach(function (id) { var x = document.getElementById(id); if (x) keep[id] = x.value; });
     var keepInt = $('#lv-int [aria-pressed="true"]');
-    el.innerHTML = head + '<div class="live-body">' + body + '</div><div class="live-foot">' + foot + '</div>';
+    var oldBody = $('.live-body', el), keepScroll = oldBody && oldBody.dataset.view === String(live.i) ? oldBody.scrollTop : 0;
+    el.innerHTML = head + '<div class="live-body" data-view="' + live.i + '">' + body + '</div><div class="live-foot">' + foot + '</div>';
+    $('.live-body', el).scrollTop = keepScroll;
     Object.keys(keep).forEach(function (id) { var x = document.getElementById(id); if (x) x.value = keep[id]; });
     if (keepInt) { var kb = $('#lv-int [data-value="' + keepInt.dataset.value + '"]'); if (kb) kb.setAttribute('aria-pressed', 'true'); }
     startAnims(el);
