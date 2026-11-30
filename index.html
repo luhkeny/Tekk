@@ -27,7 +27,9 @@
       <section class="view" id="view-fortschritt" data-view="fortschritt" aria-label="Fortschritt" hidden></section>
     </main>
 
+    <div class="edge-fade" aria-hidden="true"></div>
     <nav class="tabbar" aria-label="Hauptnavigation">
+      <div class="tab-pill" aria-hidden="true"></div>
       <button class="tab" data-tab="cockpit" aria-current="page">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17a8 8 0 1 1 16 0" /><path d="M12 17l4-5" /><circle cx="12" cy="17" r="1.6" class="fill" /></svg>
         <span>Cockpit</span>
@@ -44,7 +46,9 @@
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19h16" /><path d="M7 15v-3M12 15V8M17 15V5" /></svg>
         <span>Fortschritt</span>
       </button>
+      <div class="tab-lens" aria-hidden="true"><div class="lens-row"></div><div class="lens-edge"></div><div class="lens-shine"></div></div>
     </nav>
+    <label class="haptic" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
     <div id="sheets"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>

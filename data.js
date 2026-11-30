@@ -66,6 +66,29 @@
       }
     },
     {
+      id: 'fussspitzen',
+      name: 'Fussspitzen-Tippen',
+      area: 'ballgefuehl',
+      cue: 'Abwechselnd mit der Fussspitze oben auf den Ball tippen.',
+      steps: [
+        'Aufbau: 1 × 1 m Platz reicht. Der Ball liegt direkt vor dir.',
+        'Tippe mit der Sohle im Bereich der Fussspitze oben auf den Ball, dann mit dem anderen Fuss. Immer abwechseln.',
+        'Bleib auf den Fussballen und wechsle schnell. Der Ball bleibt möglichst ruhig liegen.',
+        'Oberkörper aufrecht, die Arme schwingen locker mit.'
+      ],
+      variants: {
+        leicht: 'Langsames Tempo, nach jedem Tippen kurz mit beiden Füssen am Boden stehen.',
+        schwer: 'Während des Tippens langsam einmal ganz um den Ball herum drehen.'
+      },
+      measure: {
+        type: 'count',
+        label: 'Kontakte in 30 s',
+        unit: 'Kontakte',
+        better: 'higher',
+        how: 'Stell einen Timer auf 30 Sekunden. Zähle jeden Kontakt, links und rechts. Rollt der Ball weg, leg ihn zurück und zähl weiter.'
+      }
+    },
+    {
       id: 'pendel',
       name: 'Pendelkontakte',
       area: 'ballhandling',
@@ -109,6 +132,52 @@
         unit: '',
         better: 'higher',
         how: 'Mach am Ende des Blocks 1 Minute ohne Pause. Gib dir danach eine Note: 1 = Ball springt oft weg, 3 = einzelne Fehler, 5 = keine Fehler im vollen Tempo.'
+      }
+    },
+    {
+      id: 'sohle_wiegen',
+      name: 'Sohle wiegen',
+      area: 'ballhandling',
+      cue: 'Ball mit einer Sohle nach innen und aussen wiegen, das Standbein hüpft mit.',
+      steps: [
+        'Aufbau: 1 × 1 m Platz. Der Ball liegt vor deinem rechten Fuss.',
+        'Roll den Ball mit der rechten Sohle nach innen und gleich wieder nach aussen. Er rollt jeweils etwa eine Ballbreite.',
+        'Das linke Bein hüpft bei jedem Kontakt seitlich mit. So bleibst du immer über dem Ball.',
+        'Nach 30 Sekunden wechselst du den Fuss.'
+      ],
+      variants: {
+        leicht: 'Ohne Hüpfen, langsam und mit Blick auf den Ball.',
+        schwer: 'Hohes Tempo und nach je 4 Kontakten den Fuss wechseln.'
+      },
+      measure: {
+        type: 'count',
+        label: 'Kontakte in 2 × 30 s',
+        unit: 'Kontakte',
+        better: 'higher',
+        how: 'Mach 30 Sekunden mit dem rechten Fuss, dann 30 Sekunden mit dem linken. Zähle jeden Kontakt und trag die Summe beider Füsse ein.'
+      }
+    },
+    {
+      id: 'ziehen_schieben',
+      name: 'Ziehen und Schieben',
+      area: 'ballhandling',
+      cue: 'Ball mit der Sohle zurückziehen und mit dem Spann wieder nach vorn schieben.',
+      steps: [
+        'Aufbau: Du brauchst eine Bahn von 2 m Länge. Der Ball liegt vor dir.',
+        'Zieh den Ball mit dem vorderen Teil der Sohle zu dir zurück.',
+        'Schieb ihn mit dem Spann desselben Fusses gleich wieder leicht nach vorn. Dann ist der andere Fuss dran.',
+        'Dosier den Kontakt: Der Ball rollt nur etwa 30 cm weg.'
+      ],
+      variants: {
+        leicht: 'Ball nach dem Zurückziehen mit der Innenseite desselben Fusses abfangen, dann mit dem anderen Fuss weitermachen.',
+        schwer: 'Bei jedem Schieben 30 cm vorwärts gehen, am Ende der Bahn rückwärts zurück.'
+      },
+      measure: {
+        type: 'count',
+        label: 'Wiederholungen in 30 s',
+        unit: 'Wdh.',
+        better: 'higher',
+        how: 'Stell einen Timer auf 30 Sekunden. Eine Wiederholung ist einmal Ziehen und einmal Schieben (in der leichteren Variante: Ziehen und Abfangen). Zähle beide Füsse zusammen.'
       }
     },
     {
@@ -204,6 +273,53 @@
       }
     },
     {
+      id: 'zurueck_wenden',
+      name: 'Zurückziehen und wenden',
+      area: 'dribbling',
+      cue: 'Zum Kegel dribbeln, Ball mit der Sohle stoppen, zurückziehen und wegdrehen.',
+      steps: [
+        'Aufbau: Stell zwei Kegel mit 3 m Abstand auf, einen an jedem Ende der Bahn.',
+        'Dribble zum Kegel. Kurz davor stoppst du den Ball mit der Sohle.',
+        'Zieh den Ball sofort zurück, dreh dich weg und dribble zum anderen Kegel.',
+        'Verlagere das Gewicht deutlich, bevor du wegdrehst. Wechsle bei jeder Wende den Fuss.'
+      ],
+      variants: {
+        leicht: 'Langsam dribbeln, nach dem Stoppen kurz anhalten und erst dann zurückziehen.',
+        schwer: 'Nach dem Zurückziehen den Ball mit der Innenseite hinter dem Standbein durchspielen.'
+      },
+      measure: {
+        type: 'seconds',
+        label: 'Zeit für 6 Wenden',
+        unit: 's',
+        better: 'lower',
+        how: 'Start mit dem Ball am ersten Kegel. Starte die Stoppuhr beim ersten Kontakt. Stopp, sobald du den Ball bei der 6. Wende zurückgezogen hast. Jede Wende braucht einen Sohlenstopp vor dem Kegel. Mach 2 Versuche und trag die beste Zeit ein.'
+      }
+    },
+    {
+      id: 'uebersteiger',
+      name: 'Übersteiger',
+      area: 'dribbling',
+      cue: 'Mit dem Fuss über den Ball kreisen und zur anderen Seite mitnehmen.',
+      steps: [
+        'Aufbau: Stell einen Kegel als Gegner 2,5 m vor deine Startlinie und mindestens 1 m vor die Wand.',
+        'Dribble mit der Aussenseite eines Fusses langsam auf den Kegel zu.',
+        'Etwa 1 m vor dem Kegel führst du denselben Fuss von innen nach aussen über den Ball, ohne ihn zu berühren.',
+        'Verlagere das Gewicht auf diesen Fuss, beug das Knie und nimm den Ball mit der Aussenseite des anderen Fusses zur anderen Seite mit.',
+        'Geh zurück zur Startlinie und beginne mit dem anderen Fuss.'
+      ],
+      variants: {
+        leicht: 'Übersteiger im Stand ohne Kegel, danach den Ball zur Seite mitnehmen.',
+        schwer: 'Doppelter Übersteiger: zuerst mit dem einen, dann mit dem anderen Fuss, dann wegziehen.'
+      },
+      measure: {
+        type: 'ratio',
+        label: 'Saubere Übersteiger',
+        unit: '',
+        better: 'higher',
+        how: 'Mach 10 Versuche, 5 pro Seite. Sauber heisst: Du berührst den Ball beim Übersteigen nicht, der Kegel bleibt stehen und der Ball ist nach der Mitnahme innerhalb von 1 m neben dir.'
+      }
+    },
+    {
       id: 'wandpass',
       name: 'Wandpass ins Ziel',
       area: 'paesse',
@@ -256,17 +372,19 @@
 
   // Lockere Einheiten (Mo–Do): enger Ballkontakt, wenig Laufarbeit
   var LIGHT = [
-    ['sohlenrollen', 'abfedern', 'jongl_wechsel'],
-    ['pendel', 'vzug', 'sohlenrollen'],
-    ['jongl_wechsel', 'jongl_zeit', 'abfedern'],
-    ['wandpass', 'annahme', 'pendel']
+    ['sohlenrollen', 'abfedern', 'fussspitzen'],
+    ['pendel', 'vzug', 'sohle_wiegen'],
+    ['jongl_wechsel', 'jongl_zeit', 'fussspitzen'],
+    ['wandpass', 'annahme', 'ziehen_schieben'],
+    ['ziehen_schieben', 'sohle_wiegen', 'jongl_wechsel']
   ];
 
   // Aktivere Einheiten (Fr–So)
   var ACTIVE = [
     ['slalom', 'achter', 'vzug'],
     ['annahme', 'wandpass', 'slalom'],
-    ['achter', 'slalom', 'jongl_zeit']
+    ['zurueck_wenden', 'uebersteiger', 'jongl_zeit'],
+    ['achter', 'zurueck_wenden', 'uebersteiger']
   ];
 
   var TEST_DAYS = [1, 10, 20, 30];

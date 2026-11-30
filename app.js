@@ -426,7 +426,7 @@
       D.AREAS.map(function (a) { return '<button class="chip" data-action="filter" data-value="' + a.id + '" aria-pressed="' + (libFilter === a.id) + '">' + a.name + '</button>'; }).join('');
     var list = D.EXERCISES.filter(function (e) { return libFilter === 'all' || e.area === libFilter; });
     el.innerHTML = '<p class="eyebrow">Bibliothek</p><h1 class="large-title">Übungen</h1>' +
-      '<p class="subhead" style="margin:-8px 0 14px">10 Übungen für 3 × 4 m und eine Wand.</p>' +
+      '<p class="subhead" style="margin:-8px 0 14px">' + D.EXERCISES.length + ' Übungen für 3 × 4 m und eine Wand.</p>' +
       '<div class="chips" role="group" aria-label="Nach Technikbereich filtern">' + chips + '</div>' +
       '<div class="card-group">' + list.map(function (e) {
         return '<button class="row" data-action="open-ex" data-id="' + e.id + '"><span class="lib-icon">' + I.ball.replace('<svg', '<svg style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round"') + '</span>' +
@@ -559,9 +559,10 @@
     scrollPos[currentTab] = sc.scrollTop;
     currentTab = tab;
     $all('.view').forEach(function (v) { v.hidden = v.dataset.view !== tab; });
-    $all('.tab').forEach(function (b) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $all('.tabbar > .tab').forEach(function (b) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     renderers[tab]();
     sc.scrollTop = scrollPos[tab] || 0;
+    if (tabLens) tabLens.follow(tab);
   }
 
   function refresh() {
@@ -585,7 +586,46 @@
     renderLayer(l);
     layer.getBoundingClientRect(); // Startzustand festhalten
     layer.classList.add('open');
+    attachSheetDrag(l);
     return l;
+  }
+
+  // Der Griff oben sieht ziehbar aus, also ist er es auch: 1:1 nach unten, Wurf oder halbe Strecke schliesst
+  function attachSheetDrag(l) {
+    var bar = $('.sheet-bar', l.el), sheet = $('.sheet', l.el), scrim = $('.scrim', l.el);
+    var pid = null, y0 = 0, t0 = 0, dy = 0, h = 1, hist = [];
+    bar.addEventListener('pointerdown', function (e) {
+      if (pid !== null || e.target.closest('button') || sheets[sheets.length - 1] !== l) return;
+      pid = e.pointerId; y0 = e.clientY; t0 = performance.now(); dy = 0; hist = [{ t: t0, y: 0 }];
+      h = sheet.getBoundingClientRect().height || 1;
+      try { bar.setPointerCapture(pid); } catch (err) {}
+      sheet.style.transition = 'none';
+      scrim.style.transition = 'none';
+    });
+    bar.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== pid) return;
+      var raw = e.clientY - y0;
+      dy = raw >= 0 ? raw : -rubber(-raw, 80); // nach oben nur mit Widerstand
+      sheet.style.transform = 'translateY(' + dy + 'px)';
+      scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, dy) / h));
+      var now = performance.now();
+      hist.push({ t: now, y: dy });
+      while (hist.length > 2 && now - hist[0].t > 80) hist.shift();
+    });
+    function end(e) {
+      if (e.pointerId !== pid) return;
+      pid = null;
+      var a = hist[0], b = hist[hist.length - 1];
+      var v = b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0; // px/ms
+      if (performance.now() - b.t > 60) v = 0;
+      var dismiss = dy > h * 0.35 || (dy > 24 && v > 0.45);
+      // Inline-Werte lösen: die CSS-Transition läuft vom aktuellen Bildschirmwert weiter
+      sheet.style.transition = ''; scrim.style.transition = '';
+      sheet.style.transform = ''; scrim.style.opacity = '';
+      if (dismiss) closeSheet();
+    }
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
   }
 
   function renderLayer(l) {
@@ -879,6 +919,50 @@
     return { value: parseInt(str, 10) };
   }
 
+  function showFieldError(root, elId, inputs, msg) {
+    var p = $('#' + elId, root);
+    if (!p) return;
+    if (msg) { p.textContent = msg; p.hidden = false; } else { p.hidden = true; }
+    (inputs || []).forEach(function (inp) { inp.classList.toggle('invalid', !!msg); });
+  }
+  function checkDur(root) {
+    var durIn = $('#f-dur', root), dur = durIn.value.trim();
+    if (dur === '') return { value: null, inputs: [durIn], msg: 'Trag ein, wie viele Minuten du trainiert hast.' };
+    if (!/^\d{1,3}$/.test(dur) || +dur < 1 || +dur > 600) return { value: null, inputs: [durIn], msg: 'Gib eine Zahl von 1 bis 600 ein.' };
+    return { value: parseInt(dur, 10), inputs: [durIn], msg: null };
+  }
+  function checkMeasure(root, exId, i) {
+    var ex = EX[exId];
+    var m = $('#m-' + i, root), value = null, msg = null, inputs = [];
+    var type = ex.measure.type;
+    if (type === 'scale') {
+      var sb = $('[aria-pressed="true"]', m);
+      value = sb ? parseInt(sb.dataset.value, 10) : null;
+    } else if (type === 'ratio') {
+      var hIn = $('[data-part="hits"]', m), aIn = $('[data-part="att"]', m);
+      inputs = [hIn, aIn];
+      var h = parseCount(hIn.value), a = parseCount(aIn.value);
+      if (h.empty && a.empty) value = null;
+      else if (h.error || a.error) msg = h.error || a.error;
+      else if (h.empty || a.empty) msg = 'Trag Treffer und Versuche ein oder lass beide leer.';
+      else if (a.value === 0) msg = 'Versuche müssen mindestens 1 sein. Lass beide Felder leer, wenn du nicht gemessen hast.';
+      else if (h.value > a.value) msg = 'Es kann nicht mehr Treffer als Versuche geben.';
+      else value = { hits: h.value, att: a.value };
+    } else if (type === 'seconds') {
+      inputs = [m];
+      var str = m.value.trim().replace(',', '.');
+      if (str === '') value = null;
+      else if (!/^\d{1,3}(\.\d)?$/.test(str)) msg = 'Gib Sekunden ein, zum Beispiel 18 oder 18,5 (höchstens 999).';
+      else if (ex.measure.better === 'lower' && parseFloat(str) === 0) msg = 'Die Zeit muss grösser als 0 sein.';
+      else value = parseFloat(str);
+    } else {
+      inputs = [m];
+      var c = parseCount(m.value);
+      if (c.error) msg = c.error; else if (!c.empty) value = c.value;
+    }
+    return { value: value, msg: msg, inputs: inputs };
+  }
+
   function saveLog(id) {
     var s = sessionById(id);
     var root = sheets[sheets.length - 1].el;
@@ -894,49 +978,20 @@
     if (!isISO(date)) { $('#f-date', root).classList.add('invalid'); errors++; firstErr = firstErr || $('#f-date', root); }
     else $('#f-date', root).classList.remove('invalid');
 
-    var durIn = $('#f-dur', root);
-    var dur = durIn.value.trim(), duration = null;
-    if (dur === '') setErr('e-dur', [durIn], 'Trag ein, wie viele Minuten du trainiert hast.');
-    else if (!/^\d{1,3}$/.test(dur) || +dur < 1 || +dur > 600) setErr('e-dur', [durIn], 'Gib eine Zahl von 1 bis 600 ein.');
-    else { duration = parseInt(dur, 10); setErr('e-dur', [durIn], null); }
+    var rd = checkDur(root);
+    setErr('e-dur', rd.inputs, rd.msg);
+    var duration = rd.value;
 
     var intBtn = $('#f-int [aria-pressed="true"]', root);
     var intensity = intBtn ? intBtn.dataset.value : null;
     setErr('e-int', [], intensity ? null : 'Wähle die tatsächliche Intensität.');
 
     var entries = s.exercises.map(function (b, i) {
-      var ex = EX[b.exId];
       var vb = $('[data-variant-group="' + i + '"] [aria-pressed="true"]', root);
       var variant = vb ? vb.dataset.value : b.variant;
-      var m = $('#m-' + i, root), value = null, msg = null, inputs = [];
-      var type = ex.measure.type;
-      if (type === 'scale') {
-        var sb = $('[aria-pressed="true"]', m);
-        value = sb ? parseInt(sb.dataset.value, 10) : null;
-      } else if (type === 'ratio') {
-        var hIn = $('[data-part="hits"]', m), aIn = $('[data-part="att"]', m);
-        inputs = [hIn, aIn];
-        var h = parseCount(hIn.value), a = parseCount(aIn.value);
-        if (h.empty && a.empty) value = null;
-        else if (h.error || a.error) msg = h.error || a.error;
-        else if (h.empty || a.empty) msg = 'Trag Treffer und Versuche ein oder lass beide leer.';
-        else if (a.value === 0) msg = 'Versuche müssen mindestens 1 sein. Lass beide Felder leer, wenn du nicht gemessen hast.';
-        else if (h.value > a.value) msg = 'Es kann nicht mehr Treffer als Versuche geben.';
-        else value = { hits: h.value, att: a.value };
-      } else if (type === 'seconds') {
-        inputs = [m];
-        var str = m.value.trim().replace(',', '.');
-        if (str === '') value = null;
-        else if (!/^\d{1,3}(\.\d)?$/.test(str)) msg = 'Gib Sekunden ein, zum Beispiel 18 oder 18,5 (höchstens 999).';
-        else if (ex.measure.better === 'lower' && parseFloat(str) === 0) msg = 'Die Zeit muss grösser als 0 sein.';
-        else value = parseFloat(str);
-      } else {
-        inputs = [m];
-        var c = parseCount(m.value);
-        if (c.error) msg = c.error; else if (!c.empty) value = c.value;
-      }
-      setErr('e-m-' + i, inputs, msg);
-      return { exId: b.exId, variant: variant, value: value };
+      var r = checkMeasure(root, b.exId, i);
+      setErr('e-m-' + i, r.inputs, r.msg);
+      return { exId: b.exId, variant: variant, value: r.value };
     });
 
     if (errors) {
@@ -963,6 +1018,7 @@
     s.status = 'erledigt';
     flashBadge = { id: id, delay: 140 }; // erst sichtbar, wenn das Formular-Sheet weggleitet
     if (!save()) return;
+    haptic();
     closeSheet();
     refresh();
     toast(existing ? 'Eintrag aktualisiert' : 'Einheit gespeichert');
@@ -1207,9 +1263,252 @@
     }
   });
 
-  $all('.tab').forEach(function (b) {
+  $all('.tabbar > .tab').forEach(function (b) {
     b.addEventListener('click', function () { closeAllSheets(); switchTab(b.dataset.tab); });
   });
+
+  /* ---------- Haptik: Taptic-Impuls für Einrasten und Erfolg ---------- */
+  function haptic() {
+    try {
+      var hi = $('.haptic input');
+      if (navigator.vibrate) navigator.vibrate(8);
+      else if (hi) hi.click(); // iOS 18+: Schalter-Klick löst einen leichten Taptic-Impuls aus
+    } catch (e) {}
+  }
+
+  /* ---------- Tab-Leiste: Ruhe-Pille und Glaslinse ---------- */
+  // Feder nach Apple-Parametern: response (s) und Dämpfungsverhältnis
+  function Spring(x) { this.x = x; this.v = 0; this.to = x; this.set(0.3, 1); }
+  Spring.prototype.set = function (response, damping) {
+    this.k = Math.pow(2 * Math.PI / response, 2);
+    this.c = 4 * Math.PI * damping / response;
+  };
+  Spring.prototype.step = function (dt) {
+    var n = Math.ceil(dt / (1 / 240)), h = dt / n;
+    for (var i = 0; i < n; i++) {
+      var a = -this.k * (this.x - this.to) - this.c * this.v;
+      this.v += a * h;
+      this.x += this.v * h;
+    }
+  };
+  Spring.prototype.done = function (eps) { return Math.abs(this.x - this.to) < eps && Math.abs(this.v) < eps * 10; };
+  Spring.prototype.jump = function (x) { this.x = this.to = x; this.v = 0; };
+
+  function rubber(over, dim) { var c = 0.55; return (over * dim * c) / (dim + c * Math.abs(over)); }
+
+  var tabLens = (function () {
+    var bar = $('.tabbar');
+    var tabs = $all('.tabbar > .tab');
+    var pill = $('.tab-pill'), lens = $('.tab-lens'), row = $('.lens-row'), shine = $('.lens-shine');
+    var LIFT = 1.18, LIFTY = 1.3, MAG = 1.2;
+    var centers = [], lefts = [], cy = 0, pw = 0, ph = 0, masked = false;
+    var xs = new Spring(0), lift = new Spring(0);
+    // Gummi: Dehnung folgt der Geschwindigkeit, schwach gedämpft -> Rückstoss beim Stoppen
+    var st = new Spring(0); st.set(0.34, 0.42);
+    var dir = 1, fingerV = 0;
+    // Versatz zwischen Finger und Linse: startet beim aktuellen Bildschirmwert und gleitet auf 0
+    var off = new Spring(0); off.set(0.28, 1);
+    var fingerX = 0;
+    var raf = 0, last = 0;
+    var mode = 'idle'; // idle | pending | tracking
+    var pid = null, startX = 0, startY = 0, holdTimer = 0, samples = [], hover = -1, suppressClick = false;
+
+    row.innerHTML = tabs.map(function (t) { return '<span class="tab">' + t.innerHTML + '</span>'; }).join('');
+    var clones = $all('.tab', row);
+
+    function idxOf(name) { for (var i = 0; i < tabs.length; i++) if (tabs[i].dataset.tab === name) return i; return 0; }
+    function measure() {
+      var br = bar.getBoundingClientRect();
+      centers = tabs.map(function (t) { var r = t.getBoundingClientRect(); return r.left - br.left + r.width / 2; });
+      lefts = tabs.map(function (t) { return t.getBoundingClientRect().left - br.left; });
+      var r0 = tabs[0].getBoundingClientRect();
+      cy = r0.top - br.top + r0.height / 2;
+      pw = Math.max(56, r0.width - 6); ph = Math.min(54, r0.height - 8);
+      pill.style.width = pw + 'px'; pill.style.height = ph + 'px';
+      lens.style.width = pw * LIFT + 'px'; lens.style.height = ph * LIFTY + 'px';
+      var cs = getComputedStyle(bar);
+      row.style.width = br.width + 'px';
+      row.style.height = br.height + 'px';
+      row.style.padding = cs.padding;
+    }
+    function nearest(x) {
+      var best = 0;
+      for (var i = 1; i < centers.length; i++) if (Math.abs(centers[i] - x) < Math.abs(centers[best] - x)) best = i;
+      return best;
+    }
+    function render() {
+      var x = xs.x, p = Math.max(0, Math.min(1.2, lift.x));
+      var reduce = reduceMotion.matches;
+      var restScale = reduce ? 1 : 1 + (LIFT - 1) * p;
+      var lensScale = reduce ? 1 : 1 / LIFT + (1 - 1 / LIFT) * p;
+      var lensScaleY = reduce ? 1 : 1 / LIFTY + (1 - 1 / LIFTY) * p;
+      var k = reduce ? 0 : st.x;
+      var sx = 1 + k, sy = 1 - k * 0.55;           // lang und flach in Bewegung, gestaucht beim Rückstoss
+      var rk = 0.5 * (1 - Math.min(1, p));          // Ruhe-Pille dehnt sich halb so stark
+      pill.style.transform = 'translate(' + (x - pw / 2) + 'px,' + (cy - ph / 2) + 'px) scale(' + restScale * (1 + k * rk) + ',' + restScale * (1 - k * 0.55 * rk) + ')';
+      pill.style.opacity = String(Math.max(0, 1 - p * 1.6));
+      var lw = pw * LIFT, lh = ph * LIFTY, L = x - lw / 2, T = cy - lh / 2;
+      lens.style.transform = 'translate(' + L + 'px,' + T + 'px) scale(' + lensScale * sx + ',' + lensScaleY * sy + ')';
+      shine.style.transform = 'translateX(' + (-dir * k * 60) + 'px)'; // Glanz bleibt zurück wie eine feste Lichtquelle
+      lens.style.opacity = String(Math.min(1, p));
+      // Originale Symbole unter der Linse ausblenden, damit kein Geisterbild entsteht
+      if (p > 0.02) {
+        var half = lw * lensScale * sx / 2, a = x - half, b = x + half, hole = 'rgba(0,0,0,' + Math.max(0, 1 - p).toFixed(3) + ')';
+        tabs.forEach(function (t, i) {
+          var l = a - lefts[i], r = b - lefts[i];
+          var m = 'linear-gradient(to right, #000 ' + (l - 2) + 'px, ' + hole + ' ' + (l + 4) + 'px, ' + hole + ' ' + (r - 4) + 'px, #000 ' + (r + 2) + 'px)';
+          t.style.webkitMaskImage = m; t.style.maskImage = m;
+        });
+        masked = true;
+      } else if (masked) {
+        tabs.forEach(function (t) { t.style.webkitMaskImage = ''; t.style.maskImage = ''; });
+        masked = false;
+      }
+      // Vergrösserte Kopie der Leiste, ausgerichtet auf die Mitte der Linse
+      row.style.transformOrigin = x + 'px ' + cy + 'px';
+      // Inhalt bleibt weitgehend formstabil, nur das Glas verformt sich
+      row.style.transform = 'translate(' + (-L) + 'px,' + (-T) + 'px) scale(' + (MAG / Math.pow(sx, 0.75)) + ',' + (MAG / Math.pow(sy, 0.75)) + ')';
+    }
+    function tick(now) {
+      var dt = Math.min(0.032, (now - last) / 1000 || 0.016);
+      last = now;
+      if (mode !== 'tracking') { xs.step(dt); fingerV = xs.v; }
+      else {
+        off.step(dt);
+        xs.jump(clampX(fingerX + off.x));
+        checkHover();
+        // Finger steht still, wenn seit 40 ms keine Bewegung kam
+        var lastS = samples[samples.length - 1];
+        if (!lastS || performance.now() - lastS.t > 40) fingerV = 0;
+      }
+      if (Math.abs(fingerV) > 30) dir = fingerV > 0 ? 1 : -1;
+      st.to = Math.min(0.14, Math.abs(fingerV) / 3500);
+      st.step(dt);
+      lift.step(dt);
+      render();
+      if (mode === 'tracking' || !xs.done(0.3) || !lift.done(0.002) || !st.done(0.002)) raf = requestAnimationFrame(tick);
+      else { raf = 0; xs.jump(xs.to); lift.jump(lift.to); st.jump(0); render(); }
+    }
+    function run() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+
+    function setHover(i) {
+      if (i === hover) return;
+      hover = i;
+      clones.forEach(function (c, k) { if (k === i) c.setAttribute('aria-current', 'page'); else c.removeAttribute('aria-current'); });
+    }
+    function clampX(x) {
+      var a = centers[0], b = centers[centers.length - 1];
+      if (x < a) return a - rubber(a - x, 60);
+      if (x > b) return b + rubber(x - b, 60);
+      return x;
+    }
+    function localX(e) { return e.clientX - bar.getBoundingClientRect().left; }
+
+    function activate(e) {
+      clearTimeout(holdTimer);
+      if (mode !== 'pending') return;
+      mode = 'tracking';
+      suppressClick = true;
+      bar.classList.add('scrubbing');
+      try { bar.setPointerCapture(pid); } catch (err) {}
+      measure();
+      // Vom aktuellen Bildschirmwert aus starten: die Linse gleitet unter den Finger, statt zu springen
+      fingerX = startX;
+      off.jump(xs.x - startX);
+      off.to = 0;
+      xs.v = 0;
+      var under = nearest(startX);
+      if (tabs[under].dataset.tab !== currentTab) switchTab(tabs[under].dataset.tab);
+      lift.set(reduceMotion.matches ? 0.2 : 0.32, reduceMotion.matches ? 1 : 0.78);
+      lift.to = 1;
+      setHover(under);
+      haptic();
+      run();
+    }
+    function checkHover() {
+      if (Math.abs(off.x) > pw / 2) return; // während die Linse noch zum Finger gleitet, nicht durchschalten
+      var i = nearest(xs.x);
+      if (i !== hover) {
+        setHover(i);
+        haptic();
+        switchTab(tabs[i].dataset.tab); // Seite wechselt sofort, ohne Animation
+      }
+    }
+
+    bar.addEventListener('pointerdown', function (e) {
+      if (mode !== 'idle' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      pid = e.pointerId; startX = localX(e); startY = e.clientY; samples = [{ t: performance.now(), x: startX }];
+      mode = 'pending';
+      suppressClick = false;
+      holdTimer = setTimeout(activate, 260);
+    });
+    bar.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== pid) return;
+      var x = localX(e);
+      if (mode === 'pending') {
+        var dx = Math.abs(x - startX), dy = Math.abs(e.clientY - startY);
+        if (dx > 10 && dx > dy) { startX = x; activate(e); }
+        else if (dy > 14) { mode = 'idle'; clearTimeout(holdTimer); }
+        return;
+      }
+      if (mode !== 'tracking') return;
+      // Spurphase: die Linse ist der Finger (1:1, keine Feder)
+      fingerX = x;
+      xs.jump(clampX(x + off.x));
+      samples.push({ t: performance.now(), x: x });
+      while (samples.length > 2 && samples[samples.length - 1].t - samples[0].t > 80) samples.shift();
+      var s0 = samples[0], s1 = samples[samples.length - 1];
+      if (s1.t > s0.t) fingerV = (s1.x - s0.x) / ((s1.t - s0.t) / 1000);
+      checkHover();
+    });
+    function end(e) {
+      if (e.pointerId !== pid) return;
+      clearTimeout(holdTimer);
+      if (mode !== 'tracking') { mode = 'idle'; pid = null; return; }
+      mode = 'idle'; pid = null;
+      bar.classList.remove('scrubbing');
+      // Loslassphase: Schwung mitnehmen, auf den nächsten Tab einrasten
+      var a = samples[0], b = samples[samples.length - 1];
+      var vel = b && a && b.t > a.t ? (b.x - a.x) / ((b.t - a.t) / 1000) : 0;
+      if (!b || performance.now() - b.t > 60) vel = 0; // Finger stand vor dem Loslassen still
+      var d = 0.97, projected = xs.x + (vel / 1000) * d / (1 - d);
+      var target = nearest(projected);
+      var reduce = reduceMotion.matches;
+      xs.set(reduce ? 0.2 : 0.36, reduce ? 1 : 0.8);
+      xs.v = reduce ? 0 : vel;
+      xs.to = centers[target];
+      lift.set(reduce ? 0.2 : 0.3, 1);
+      lift.to = 0;
+      setHover(target);
+      if (tabs[target].dataset.tab !== currentTab) { haptic(); switchTab(tabs[target].dataset.tab); }
+      run();
+      setTimeout(function () { suppressClick = false; }, 0);
+    }
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+    bar.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    // Nach einer Linsen-Geste keinen zusätzlichen Tipp auslösen
+    bar.addEventListener('click', function (e) { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+    window.addEventListener('resize', function () { measure(); xs.jump(centers[idxOf(currentTab)]); render(); });
+
+    measure();
+    xs.jump(centers[idxOf(currentTab)]);
+    render();
+
+    return {
+      // Ruhe-Pille folgt dem aktiven Tab (Tipp oder Linse)
+      follow: function (name) {
+        if (mode === 'tracking') return;
+        measure();
+        var i = idxOf(name);
+        setHover(i);
+        xs.set(reduceMotion.matches ? 0.18 : 0.3, 1);
+        xs.to = centers[i];
+        run();
+      }
+    };
+  })();
 
   document.addEventListener('change', function (e) {
     var t = e.target;
@@ -1219,6 +1518,18 @@
       save(); refresh();
     } else if (t.id === 'importFile') {
       importFile(t.files && t.files[0]);
+    }
+  });
+
+  // Eingaben direkt beim Verlassen eines Felds prüfen, nicht erst beim Speichern
+  document.addEventListener('focusout', function (e) {
+    var t = e.target, root = t.closest && t.closest('.sheet-layer');
+    if (!root || !$('#f-dur', root)) return;
+    if (t.id === 'f-dur' && t.value.trim() !== '') { var r = checkDur(root); showFieldError(root, 'e-dur', r.inputs, r.msg); }
+    var blk = t.closest('[data-block]');
+    if (blk && !(e.relatedTarget && blk.contains(e.relatedTarget))) {
+      var i = +blk.dataset.block, rm = checkMeasure(root, blk.dataset.ex, i);
+      showFieldError(root, 'e-m-' + i, rm.inputs, rm.msg);
     }
   });
 
