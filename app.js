@@ -1238,7 +1238,7 @@
     var pill = $('.tab-pill'), lens = $('.tab-lens'), row = $('.lens-row'), shine = $('.lens-shine');
     var hapticInput = $('.haptic input');
     var LIFT = 1.18, LIFTY = 1.3, MAG = 1.2;
-    var centers = [], cy = 0, pw = 0, ph = 0;
+    var centers = [], lefts = [], cy = 0, pw = 0, ph = 0, masked = false;
     var xs = new Spring(0), lift = new Spring(0);
     // Gummi: Dehnung folgt der Geschwindigkeit, schwach gedämpft -> Rückstoss beim Stoppen
     var st = new Spring(0); st.set(0.34, 0.42);
@@ -1254,6 +1254,7 @@
     function measure() {
       var br = bar.getBoundingClientRect();
       centers = tabs.map(function (t) { var r = t.getBoundingClientRect(); return r.left - br.left + r.width / 2; });
+      lefts = tabs.map(function (t) { return t.getBoundingClientRect().left - br.left; });
       var r0 = tabs[0].getBoundingClientRect();
       cy = r0.top - br.top + r0.height / 2;
       pw = Math.max(56, r0.width - 6); ph = Math.min(54, r0.height - 8);
@@ -1284,6 +1285,19 @@
       lens.style.transform = 'translate(' + L + 'px,' + T + 'px) scale(' + lensScale * sx + ',' + lensScaleY * sy + ')';
       shine.style.transform = 'translateX(' + (-dir * k * 60) + 'px)'; // Glanz bleibt zurück wie eine feste Lichtquelle
       lens.style.opacity = String(Math.min(1, p));
+      // Originale Symbole unter der Linse ausblenden, damit kein Geisterbild entsteht
+      if (p > 0.02) {
+        var half = lw * lensScale * sx / 2, a = x - half, b = x + half, hole = 'rgba(0,0,0,' + Math.max(0, 1 - p).toFixed(3) + ')';
+        tabs.forEach(function (t, i) {
+          var l = a - lefts[i], r = b - lefts[i];
+          var m = 'linear-gradient(to right, #000 ' + (l - 2) + 'px, ' + hole + ' ' + (l + 4) + 'px, ' + hole + ' ' + (r - 4) + 'px, #000 ' + (r + 2) + 'px)';
+          t.style.webkitMaskImage = m; t.style.maskImage = m;
+        });
+        masked = true;
+      } else if (masked) {
+        tabs.forEach(function (t) { t.style.webkitMaskImage = ''; t.style.maskImage = ''; });
+        masked = false;
+      }
       // Vergrösserte Kopie der Leiste, ausgerichtet auf die Mitte der Linse
       row.style.transformOrigin = x + 'px ' + cy + 'px';
       // Inhalt bleibt weitgehend formstabil, nur das Glas verformt sich
