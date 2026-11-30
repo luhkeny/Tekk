@@ -1235,11 +1235,14 @@
   var tabLens = (function () {
     var bar = $('.tabbar');
     var tabs = $all('.tabbar > .tab');
-    var pill = $('.tab-pill'), lens = $('.tab-lens'), row = $('.lens-row');
+    var pill = $('.tab-pill'), lens = $('.tab-lens'), row = $('.lens-row'), shine = $('.lens-shine');
     var hapticInput = $('.haptic input');
     var LIFT = 1.2, MAG = 1.2;
     var centers = [], cy = 0, pw = 0, ph = 0;
     var xs = new Spring(0), lift = new Spring(0);
+    // Gummi: Dehnung folgt der Geschwindigkeit, schwach gedämpft -> Rückstoss beim Stoppen
+    var st = new Spring(0); st.set(0.34, 0.42);
+    var dir = 1, fingerV = 0;
     var raf = 0, last = 0;
     var mode = 'idle'; // idle | pending | tracking
     var pid = null, startX = 0, startY = 0, holdTimer = 0, samples = [], hover = -1, suppressClick = false;
@@ -1271,23 +1274,36 @@
       var reduce = reduceMotion.matches;
       var restScale = reduce ? 1 : 1 + (LIFT - 1) * p;
       var lensScale = reduce ? 1 : 1 / LIFT + (1 - 1 / LIFT) * p;
-      pill.style.transform = 'translate(' + (x - pw / 2) + 'px,' + (cy - ph / 2) + 'px) scale(' + restScale + ')';
+      var k = reduce ? 0 : st.x;
+      var sx = 1 + k, sy = 1 - k * 0.55;           // lang und flach in Bewegung, gestaucht beim Rückstoss
+      var rk = 0.5 * (1 - Math.min(1, p));          // Ruhe-Pille dehnt sich halb so stark
+      pill.style.transform = 'translate(' + (x - pw / 2) + 'px,' + (cy - ph / 2) + 'px) scale(' + restScale * (1 + k * rk) + ',' + restScale * (1 - k * 0.55 * rk) + ')';
       pill.style.opacity = String(Math.max(0, 1 - p * 1.6));
       var lw = pw * LIFT, lh = ph * LIFT, L = x - lw / 2, T = cy - lh / 2;
-      lens.style.transform = 'translate(' + L + 'px,' + T + 'px) scale(' + lensScale + ')';
+      lens.style.transform = 'translate(' + L + 'px,' + T + 'px) scale(' + lensScale * sx + ',' + lensScale * sy + ')';
+      shine.style.transform = 'translateX(' + (-dir * k * 60) + 'px)'; // Glanz bleibt zurück wie eine feste Lichtquelle
       lens.style.opacity = String(Math.min(1, p));
       // Vergrösserte Kopie der Leiste, ausgerichtet auf die Mitte der Linse
       row.style.transformOrigin = x + 'px ' + cy + 'px';
-      row.style.transform = 'translate(' + (-L) + 'px,' + (-T) + 'px) scale(' + MAG + ')';
+      // Inhalt bleibt weitgehend formstabil, nur das Glas verformt sich
+      row.style.transform = 'translate(' + (-L) + 'px,' + (-T) + 'px) scale(' + (MAG / Math.pow(sx, 0.75)) + ',' + (MAG / Math.pow(sy, 0.75)) + ')';
     }
     function tick(now) {
       var dt = Math.min(0.032, (now - last) / 1000 || 0.016);
       last = now;
-      if (mode !== 'tracking') xs.step(dt);
+      if (mode !== 'tracking') { xs.step(dt); fingerV = xs.v; }
+      else {
+        // Finger steht still, wenn seit 40 ms keine Bewegung kam
+        var lastS = samples[samples.length - 1];
+        if (!lastS || performance.now() - lastS.t > 40) fingerV = 0;
+      }
+      if (Math.abs(fingerV) > 30) dir = fingerV > 0 ? 1 : -1;
+      st.to = Math.min(0.14, Math.abs(fingerV) / 3500);
+      st.step(dt);
       lift.step(dt);
       render();
-      if (mode === 'tracking' || !xs.done(0.3) || !lift.done(0.002)) raf = requestAnimationFrame(tick);
-      else { raf = 0; xs.jump(xs.to); lift.jump(lift.to); render(); }
+      if (mode === 'tracking' || !xs.done(0.3) || !lift.done(0.002) || !st.done(0.002)) raf = requestAnimationFrame(tick);
+      else { raf = 0; xs.jump(xs.to); lift.jump(lift.to); st.jump(0); render(); }
     }
     function run() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
 
@@ -1329,7 +1345,7 @@
 
     bar.addEventListener('pointerdown', function (e) {
       if (mode !== 'idle' || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      pid = e.pointerId; startX = localX(e); startY = e.clientY; samples = [{ t: e.timeStamp, x: startX }];
+      pid = e.pointerId; startX = localX(e); startY = e.clientY; samples = [{ t: performance.now(), x: startX }];
       mode = 'pending';
       suppressClick = false;
       holdTimer = setTimeout(activate, 260);
@@ -1346,8 +1362,10 @@
       if (mode !== 'tracking') return;
       // Spurphase: die Linse ist der Finger (1:1, keine Feder)
       xs.jump(clampX(x));
-      samples.push({ t: e.timeStamp, x: x });
-      while (samples.length > 2 && e.timeStamp - samples[0].t > 100) samples.shift();
+      samples.push({ t: performance.now(), x: x });
+      while (samples.length > 2 && samples[samples.length - 1].t - samples[0].t > 80) samples.shift();
+      var s0 = samples[0], s1 = samples[samples.length - 1];
+      if (s1.t > s0.t) fingerV = (s1.x - s0.x) / ((s1.t - s0.t) / 1000);
       var i = nearest(xs.x);
       if (i !== hover) {
         setHover(i);
@@ -1364,6 +1382,7 @@
       // Loslassphase: Schwung mitnehmen, auf den nächsten Tab einrasten
       var a = samples[0], b = samples[samples.length - 1];
       var vel = b && a && b.t > a.t ? (b.x - a.x) / ((b.t - a.t) / 1000) : 0;
+      if (!b || performance.now() - b.t > 60) vel = 0; // Finger stand vor dem Loslassen still
       var d = 0.97, projected = xs.x + (vel / 1000) * d / (1 - d);
       var target = nearest(projected);
       var reduce = reduceMotion.matches;

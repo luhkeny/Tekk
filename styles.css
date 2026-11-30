@@ -637,7 +637,7 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 }
 /* Lichtkante und Glanz: wie Licht, das sich im Glas fängt */
 .tab-lens::after {
-  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  content: ""; position: absolute; inset: 0; z-index: 3; border-radius: inherit;
   background:
     radial-gradient(60% 45% at 28% 8%, rgba(255, 255, 255, 0.45), rgba(255, 255, 255, 0) 70%),
     radial-gradient(120% 70% at 50% -15%, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 60%),
@@ -651,6 +651,39 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .lens-row {
   position: absolute; left: 0; top: 0;
   display: grid; grid-template-columns: repeat(4, 1fr);
+  /* leichter Farbsaum wie bei Lichtbrechung im Glas */
+  filter: drop-shadow(0.8px 0 0 rgba(255, 60, 120, 0.55)) drop-shadow(-0.8px 0 0 rgba(60, 190, 255, 0.55));
+}
+/* Regenbogenrand: Dispersion an der Glaskante */
+.tab-lens::before {
+  content: ""; position: absolute; inset: 0; z-index: 1;
+  border-radius: inherit;
+  padding: 3px;
+  background: conic-gradient(from 210deg,
+    rgba(255, 90, 120, 0) 0deg,
+    rgba(255, 90, 140, 0.85) 30deg,
+    rgba(255, 196, 90, 0.85) 60deg,
+    rgba(130, 255, 150, 0.8) 90deg,
+    rgba(80, 200, 255, 0.85) 120deg,
+    rgba(170, 120, 255, 0.85) 150deg,
+    rgba(170, 120, 255, 0) 185deg,
+    rgba(80, 200, 255, 0) 230deg,
+    rgba(80, 200, 255, 0.6) 270deg,
+    rgba(255, 120, 210, 0.65) 310deg,
+    rgba(255, 90, 120, 0) 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  filter: blur(1px);
+  mix-blend-mode: screen;
+  opacity: 1;
+}
+.lens-shine {
+  position: absolute; z-index: 2;
+  left: 8%; top: 6%; width: 55%; height: 45%;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0));
+  mix-blend-mode: screen;
 }
 .lens-row .tab { color: rgba(255, 255, 255, 0.85); transition: none; }
 .lens-row .tab[aria-current="page"] { color: var(--accent); }
