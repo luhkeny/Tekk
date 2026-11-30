@@ -234,8 +234,9 @@
   /* ---------- Bausteine ---------- */
   function statusBadge(s, extra) {
     var icon = s.status === 'erledigt' ? I.check : s.status === 'verschoben' ? I.arrow : '';
-    var cls = 'badge ' + s.status + (flashBadge === s.id && extra ? ' changed' : '');
-    return '<span class="' + cls + '">' + icon + '<span>' + STATUS_LABEL[s.status] + '</span></span>';
+    var flash = flashBadge && flashBadge.id === s.id && extra;
+    var cls = 'badge ' + s.status + (flash ? ' changed' : '');
+    return '<span class="' + cls + '"' + (flash && flashBadge.delay ? ' style="--pop-delay:' + flashBadge.delay + 'ms"' : '') + '>' + icon + '<span>' + STATUS_LABEL[s.status] + '</span></span>';
   }
   function statusDot(s) {
     var icon = s.status === 'erledigt' ? I.check : s.status === 'verschoben' ? I.arrow : s.status === 'ausgelassen' ? I.dash : '';
@@ -247,7 +248,7 @@
     var sub = fmtShort(s.date) + ' · ' + plannedMinutes(s) + ' Min. · ' + INT_LABEL[s.intensity];
     if (isMatch(s.date)) sub += ' · Spieltag';
     if (opts.exercises) sub = fmtShort(s.date) + ' · ' + s.exercises.map(function (b) { return EX[b.exId].name; }).join(', ');
-    return '<button class="row' + (s.date === t ? ' is-today' : '') + (opts.cls ? ' ' + opts.cls : '') + '" data-action="open-session" data-id="' + s.id + '"' + (opts.d != null ? ' style="--d:' + opts.d + 'ms;--rise:8px;--dur:220ms"' : '') + '>' +
+    return '<button class="row' + (s.date === t ? ' is-today' : '') + (opts.cls ? ' ' + opts.cls : '') + '" data-action="open-session" data-id="' + s.id + '"' + (opts.d != null ? ' style="--d:' + opts.d + 'ms;--rise:8px;--dur:200ms"' : '') + '>' +
       '<span class="day-badge' + (s.isTest ? ' test' : '') + '"><span class="k">' + (s.isTest ? 'Test' : 'Tag') + '</span><span class="v">' + s.day + '</span></span>' +
       '<span class="row-main"><span class="row-title">' + esc(focusOf(s)) + '</span><span class="row-sub">' + esc(sub) + '</span>' +
       (opts.noBadge || opts.exercises ? '' : '<span class="row-badge">' + statusBadge(s) + '</span>') + '</span>' + I.chev + '</button>';
@@ -313,7 +314,7 @@
       var todayDone = !isToday && sessionsOn(t).some(function (x) { return x.status === 'erledigt'; });
       var eyebrow = isToday ? 'Heute' : (todayDone ? 'Heute erledigt · Als Nächstes' : 'Nächste Einheit');
       var others = sessionsOn(s.date).filter(function (x) { return x.id !== s.id && isOpen(x); }).length;
-      html += '<div class="card today' + e(0, 12, 300) + '">' +
+      html += '<div class="card today' + e(0, 12, 280) + '">' +
         '<div class="today-top"><div><p class="caption">' + esc(eyebrow) + '</p>' +
         '<h2>' + esc(focusOf(s)) + '</h2>' +
         '<p class="subhead">' + esc(fmtLong(s.date)) + ' · Tag ' + s.day + ' von 30</p></div></div>' +
@@ -329,28 +330,28 @@
         '<button class="btn btn-primary" data-action="open-log" data-id="' + s.id + '">Einheit erfassen</button></div>' +
         '</div>';
     } else {
-      html += '<div class="card today' + e(0, 12, 300) + '"><p class="caption">Heute</p><h2>Keine offene Einheit</h2>' +
+      html += '<div class="card today' + e(0, 12, 280) + '"><p class="caption">Heute</p><h2>Keine offene Einheit</h2>' +
         '<p class="subhead">Alle Einheiten sind erledigt, ausgelassen oder liegen in der Vergangenheit. Im Trainingsplan kannst du eine Einheit auf ein neues Datum verschieben.</p>' +
         '<div class="btn-row" style="grid-template-columns:1fr"><button class="btn btn-secondary" data-action="tab" data-tab="plan">Zum Trainingsplan</button></div></div>';
     }
 
     // Woche
-    html += '<div class="' + (anim ? 'enter" style="--d:60ms;--rise:8px;--dur:260ms' : '') + '" id="weekBlock">' + weekHTML() + '</div>';
+    html += '<div class="' + (anim ? 'enter" style="--d:50ms;--rise:8px;--dur:240ms' : '') + '" id="weekBlock">' + weekHTML() + '</div>';
 
     // Kennzahlen
-    html += '<h2 class="section-title' + e(105, 6, 240) + '">Kennzahlen</h2>';
-    html += '<div class="stats' + e(105, 6, 240) + '">' +
+    html += '<h2 class="section-title' + e(80, 6, 220) + '">Kennzahlen</h2>';
+    html += '<div class="stats' + e(80, 6, 220) + '">' +
       '<div class="stat"><div class="label">Erledigte Einheiten</div><div class="value">' + doneCount() + '<small> / 30</small></div></div>' +
       '<div class="stat"><div class="label">Trainierte Minuten</div><div class="value">' + fmtInt(minutesTrained()) + '</div></div></div>';
 
     // Nächste Übungen
     var next = up.slice(s ? 1 : 0, (s ? 1 : 0) + 3);
     if (next.length) {
-      html += '<h2 class="section-title' + e(135, 4, 220) + '">Als Nächstes</h2>' +
-        '<div class="card-group next-list' + e(135, 4, 220) + '">' + next.map(function (x) { return sessionRow(x, { exercises: true }); }).join('') + '</div>';
+      html += '<h2 class="section-title' + e(100, 4, 200) + '">Als Nächstes</h2>' +
+        '<div class="card-group next-list' + e(100, 4, 200) + '">' + next.map(function (x) { return sessionRow(x, { exercises: true }); }).join('') + '</div>';
     }
 
-    html += '<p class="hint-line' + e(135, 0, 220, true) + '">' + I.lock.replace('<svg', '<svg') + 'Deine Daten sind nur auf diesem Gerät gespeichert.</p>';
+    html += '<p class="hint-line' + e(100, 0, 200, true) + '">' + I.lock.replace('<svg', '<svg') + 'Deine Daten sind nur auf diesem Gerät gespeichert.</p>';
     el.innerHTML = html;
   }
 
@@ -383,18 +384,22 @@
       '<span><span class="tag team">Team</span>Mannschaftstraining</span><span><span class="tag match">Spiel</span>Spieltag</span></div></div>';
   }
 
+  var lastWeekNav = 0;
   function changeWeek(dir) {
     weekOffset += dir;
+    var now = Date.now(), rapid = now - lastWeekNav < 260;
+    lastWeekNav = now;
     var block = $('#weekBlock');
     if (!block) return;
     block.innerHTML = weekHTML();
     var grid = $('#weekGrid'), range = $('#weekRange');
     var easing = 'cubic-bezier(0.23, 1, 0.32, 1)';
+    if (rapid) return; // wiederholtes Tippen: sofort, ohne Aufbau
     if (reduceMotion.matches) {
       grid.animate([{ opacity: 0.4 }, { opacity: 1 }], { duration: 160, easing: 'ease' });
     } else {
-      grid.animate([{ opacity: 0, transform: 'translateX(' + (dir * 28) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: easing });
-      range.animate([{ opacity: 0, transform: 'translateX(' + (dir * 10) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: easing });
+      grid.animate([{ opacity: 0, transform: 'translateX(' + (dir * 16) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: easing });
+      range.animate([{ opacity: 0, transform: 'translateX(' + (dir * 6) + 'px)' }, { opacity: 1, transform: 'none' }], { duration: 180, easing: easing });
     }
   }
 
@@ -405,7 +410,7 @@
     entered.plan = true;
     var list = sorted();
     var open = list.filter(isOpen).length;
-    var delays = [0, 30, 55, 75, 90, 100, 110, 120];
+    var delays = [0, 25, 45, 60, 70, 78, 80];
     var html = '<p class="eyebrow">30 Tage · Start ' + esc(fmtShort(state.startDate)) + '</p><h1 class="large-title">Trainingsplan</h1>' +
       '<p class="subhead" style="margin:-8px 0 16px">' + doneCount() + ' erledigt · ' + open + ' offen · Tippe auf eine Einheit, um sie anzupassen.</p>' +
       '<div class="card-group">' + list.map(function (s, i) {
@@ -775,7 +780,7 @@
     s.date = v;
     s.status = 'verschoben';
     refreshAuto();
-    flashBadge = id;
+    flashBadge = { id: id, delay: 0 };
     save();
     closeSheet();
     refresh();
@@ -956,7 +961,7 @@
     };
     if (existing) state.logs[state.logs.indexOf(existing)] = log; else state.logs.push(log);
     s.status = 'erledigt';
-    flashBadge = id;
+    flashBadge = { id: id, delay: 140 }; // erst sichtbar, wenn das Formular-Sheet weggleitet
     if (!save()) return;
     closeSheet();
     refresh();
@@ -971,7 +976,6 @@
     var log = logFor(id);
     var apply = function () {
       s.status = st;
-      flashBadge = id;
       save();
       refresh();
     };
