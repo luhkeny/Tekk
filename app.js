@@ -323,6 +323,37 @@
     });
     return '<svg class="ex-anim' + (mode === 'static' ? ' static' : '') + '" data-ex="' + ex.id + '" viewBox="' + vb + '" role="img" aria-label="Skizze: ' + esc(ex.name) + '">' + g + '<g class="a-scene">' + scene + '</g>' + top + '</svg>';
   }
+  // Fliessende Bewegung: durch Zwischenpunkte ohne Abbremsen, gebremst nur bei Halt oder starkem Richtungswechsel
+  function segEasings(fr) {
+    var n = fr.length, segs = [];
+    for (var i = 0; i < n - 1; i++) {
+      segs.push([fr[i + 1][1] - fr[i][1], fr[i + 1][2] - fr[i][2], ((fr[i + 1][3] || 0) - (fr[i][3] || 0)) * 30]);
+    }
+    var loop = n > 2 && fr[0][1] === fr[n - 1][1] && fr[0][2] === fr[n - 1][2] && (fr[0][3] || 0) === (fr[n - 1][3] || 0);
+    function len(v) { return Math.sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]); }
+    function flows(u, v) {
+      // fliesst die Bewegung von Segment u in Segment v weiter?
+      if (!u || !v) return false;
+      var lu = len(u), lv = len(v);
+      if (lu < 0.6 || lv < 0.6) return false;
+      return (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / (lu * lv) > 0.3; // Richtungswechsel unter ~72°
+    }
+    return segs.map(function (sg, i) {
+      if (len(sg) < 0.6) return 'linear';
+      var prev = i > 0 ? segs[i - 1] : (loop ? segs[segs.length - 1] : null);
+      var next = i < segs.length - 1 ? segs[i + 1] : (loop ? segs[0] : null);
+      var inFlow = flows(prev, sg), outFlow = flows(sg, next);
+      if (inFlow && outFlow) return 'linear';
+      if (inFlow) return 'cubic-bezier(0.2, 0, 0.4, 1)';   // läuft aus
+      if (outFlow) return 'cubic-bezier(0.6, 0, 0.8, 1)';  // läuft an
+      return 'cubic-bezier(0.45, 0, 0.55, 1)';             // aus dem Stand in den Stand
+    });
+  }
+  function keyframes(fr, fn) {
+    var e = segEasings(fr);
+    return fr.map(function (f, i) { var k = fn(f); k.offset = f[0]; k.easing = e[i] || 'linear'; return k; });
+  }
+
   function pulseFrames(times, peak) {
     var pts = [[0, times.indexOf(0) !== -1 ? peak : 0], [1, times.indexOf(0) !== -1 ? peak : 0]];
     times.forEach(function (t) { if (t > 0.03) pts.push([t - 0.03, 0]); pts.push([t, peak]); if (t + 0.14 < 1) pts.push([t + 0.14, 0]); });
@@ -343,9 +374,9 @@
       var a = EX[svg.dataset.ex].anim, o = { duration: a.dur, iterations: Infinity };
       var list = [];
       function run(sel, kfs) { var el = $(sel, svg); if (el) list.push(el.animate(kfs, o)); }
-      run('.a-ball', a.ball.map(function (f) { return { offset: f[0], transform: bpos(f), easing: 'ease-in-out' }; }));
-      if ($('.a-sh', svg)) run('.a-sh', a.ball.map(function (f) { var h = f[3] || 0; return { offset: f[0], transform: fpos(f) + ' scale(' + (1 - 0.4 * h) + ')', opacity: 0.22 - 0.12 * h, easing: 'ease-in-out' }; }));
-      ['L', 'R', 'P'].forEach(function (k) { if (a[k]) run('.a-' + k, a[k].map(function (f) { return { offset: f[0], transform: fpos(f), easing: 'ease-in-out' }; })); });
+      run('.a-ball', keyframes(a.ball, function (f) { return { transform: bpos(f) }; }));
+      if ($('.a-sh', svg)) run('.a-sh', keyframes(a.ball, function (f) { var h = f[3] || 0; return { transform: fpos(f) + ' scale(' + (1 - 0.4 * h) + ')', opacity: 0.22 - 0.12 * h }; }));
+      ['L', 'R', 'P'].forEach(function (k) { if (a[k]) run('.a-' + k, keyframes(a[k], function (f) { return { transform: fpos(f) }; })); });
       if (a.hits) run('.a-hit', pulseFrames(a.hits, 0.9));
       if (a.target) run('.a-target', [{ offset: 0, opacity: 1 }, { offset: Math.max(0.01, a.target - 0.02), opacity: 1 }, { offset: a.target, opacity: 0.3 }, { offset: Math.min(0.99, a.target + 0.12), opacity: 1 }, { offset: 1, opacity: 1 }]);
       $all('.a-cue', svg).forEach(function (el) {
