@@ -38,6 +38,7 @@
     down: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v9.5M4 9l4 4 4-4"/></svg>',
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
     note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h7M9 16h5"/></svg>',
+    team: '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.2 0 3.8 1.5 4.3 4"/></svg>',
     ball: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.2l3.2 2.3-1.2 3.8h-4l-1.2-3.8z"/></svg>',
     share: '<svg class="share-glyph" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 1.5v9M5 4.2L8 1.5l3 2.7"/><path d="M5 7H3.5v7.5h9V7H11"/></svg>'
   };
@@ -79,7 +80,7 @@
 
   function newState() {
     var start = todayISO();
-    var s = { app: 'tekk', version: 1, startDate: start, sessions: D.buildPlan(start), logs: [], matchDays: [], weaknesses: [] };
+    var s = { app: 'tekk', version: 1, startDate: start, sessions: D.buildPlan(start), logs: [], matchDays: [], weaknesses: [], teamDays: [1, 2, 3, 4], teamOverrides: {} };
     return s;
   }
 
@@ -110,14 +111,18 @@
   function saveUI() { try { localStorage.setItem(UIKEY, JSON.stringify(ui)); } catch (e) {} }
 
   /* ---------- Plan-Logik ---------- */
+  function isTeam(date) {
+    var o = state.teamOverrides[date];
+    if (typeof o === 'boolean') return o;
+    return state.teamDays.indexOf(wdOf(date)) !== -1;
+  }
   function autoIntensity(date) {
     var md = state.matchDays;
     if (md.indexOf(date) !== -1) return 'leicht';            // Spieltag: kurz und leicht
     if (md.indexOf(addDays(date, -1)) !== -1) return 'leicht'; // Tag nach dem Spiel
-    var wd = wdOf(date);
-    if (wd >= 1 && wd <= 4) return 'leicht';                  // Mannschaftstraining
-    if (wd === 5) return 'hoch';                              // Freitag
-    return 'mittel';                                          // Wochenende ohne Spiel
+    if (isTeam(date)) return 'leicht';                        // Mannschaftstraining: wenig Laufarbeit
+    if (isWeekend(date)) return 'mittel';                     // Wochenende ohne Spiel
+    return 'hoch';                                            // Wochentag ohne Team (z. B. Freitag)
   }
   function refreshAuto() {
     state.sessions.forEach(function (s) { if (s.intensityAuto) s.intensity = autoIntensity(s.date); });
@@ -499,7 +504,7 @@
       var d = addDays(mon, i), w = wdOf(d);
       var ss = sessionsOn(d);
       var inPlan = d >= state.startDate && d <= planEnd;
-      var team = w >= 1 && w <= 4;
+      var team = isTeam(d);
       var desc = fmtLong(d) + (ss.length ? ', ' + ss.map(function (x) { return 'Tag ' + x.day + ' ' + STATUS_LABEL[x.status]; }).join(', ') : ', keine Kellereinheit') + (team ? ', Mannschaftstraining' : '') + (isMatch(d) ? ', Spieltag' : '');
       cells += '<button class="week-day' + (d === t ? ' is-today' : '') + (!ss.length && !inPlan ? ' outside' : '') + '" data-action="day" data-date="' + d + '" aria-label="' + esc(desc) + '">' +
         '<span class="wd">' + WD_SHORT[w] + '</span><span class="dn">' + toDate(d).getDate() + '</span>' +
@@ -546,10 +551,37 @@
     var delays = [0, 25, 45, 60, 70, 78, 80];
     var html = '<p class="eyebrow">30 Tage · Start ' + esc(fmtShort(state.startDate)) + '</p><h1 class="large-title">Trainingsplan</h1>' +
       '<p class="subhead" style="margin:-8px 0 16px">' + doneCount() + ' erledigt · ' + open + ' offen · Tippe auf eine Einheit, um sie anzupassen.</p>' +
+      '<div class="card-group" style="margin-bottom:16px"><button class="row" data-action="team-settings"><span class="lib-icon">' + I.team + '</span>' +
+      '<span class="row-main"><span class="row-title">Mannschaftstraining</span><span class="row-sub">' + esc(teamDaysText()) + '</span></span>' + I.chev + '</button></div>' +
       '<div class="card-group">' + list.map(function (s, i) {
         return sessionRow(s, anim ? { cls: 'enter', d: delays[Math.min(i, delays.length - 1)] } : {});
       }).join('') + '</div>';
     el.innerHTML = html;
+  }
+
+  var WD_ORDER = [1, 2, 3, 4, 5, 6, 0];
+  function teamDaysText() {
+    var ds = WD_ORDER.filter(function (w) { return state.teamDays.indexOf(w) !== -1; });
+    var n = Object.keys(state.teamOverrides).length;
+    var txt = ds.length ? ds.map(function (w) { return WD_SHORT[w]; }).join(', ') : 'Keine festen Tage';
+    return txt + (n ? ' · ' + n + (n === 1 ? ' Ausnahme' : ' Ausnahmen') : '');
+  }
+  function openTeamSettings() {
+    openSheet({ compact: true, render: function () {
+      var body = '<p class="subhead">Wähle die Wochentage mit Mannschaftstraining. An diesen Tagen planen wir die Kellereinheit leicht, mit engem Ballkontakt und wenig Laufarbeit.</p>' +
+        '<div class="field"><span class="label">Feste Trainingstage</span><div class="weekday-pick">' +
+        WD_ORDER.map(function (w) { var on = state.teamDays.indexOf(w) !== -1; return '<button class="seg" data-action="team-wd" data-value="' + w + '" aria-pressed="' + on + '" aria-label="' + WD_LONG[w] + '">' + WD_SHORT[w] + '</button>'; }).join('') +
+        '</div></div>' +
+        '<p class="helper">Fällt ein Training aus oder kommt eines dazu, trag es direkt beim Tag ein: in der Wochenübersicht oder in der Einheit.</p>';
+      var ex = Object.keys(state.teamOverrides).sort();
+      if (ex.length) {
+        body += '<h3 class="section-title" style="font-size:20px">Ausnahmen</h3><div class="card-group">' + ex.map(function (dt) {
+          return '<div class="row"><span class="row-main"><span class="row-title">' + esc(fmtShort(dt)) + '</span><span class="row-sub">' + (state.teamOverrides[dt] ? 'Zusätzliches Training' : 'Kein Training') + '</span></span>' +
+            '<button class="link-btn" data-action="team-reset" data-date="' + dt + '">Zurücksetzen</button></div>';
+        }).join('') + '</div>';
+      }
+      return { title: 'Mannschaftstraining', body: body };
+    } });
   }
 
   /* ---------- Übungen ---------- */
@@ -883,6 +915,7 @@
     }).join('');
 
     // Spieltag
+    body += '<h3 class="section-title" style="font-size:20px">Mannschaftstraining</h3>' + teamToggle(s.date);
     if (isWeekend(s.date)) {
       body += '<h3 class="section-title" style="font-size:20px">Spieltag</h3>' + matchToggle(s.date);
     }
@@ -901,15 +934,25 @@
       '<button class="btn ' + (on ? 'btn-dark' : 'btn-secondary') + '" style="min-height:44px;padding:0 16px" data-action="match" data-date="' + date + '" aria-pressed="' + on + '">' + (on ? 'Spiel ✓' : 'Eintragen') + '</button></div></div>';
   }
 
+  function teamToggle(date) {
+    var on = isTeam(date);
+    var sub = on ? 'Die Kellereinheit ist leicht geplant.' : 'Kein Mannschaftstraining an diesem Tag.';
+    if (typeof state.teamOverrides[date] === 'boolean') sub += ' Nur für diesen Tag geändert.';
+    return '<div class="card-group"><div class="row"><span class="row-main"><span class="row-title">Mannschaftstraining am ' + esc(fmtShort(date)) + '</span>' +
+      '<span class="row-sub">' + esc(sub) + '</span></span>' +
+      '<button class="btn ' + (on ? 'btn-dark' : 'btn-secondary') + '" style="min-height:44px;padding:0 16px" data-action="team-day" data-date="' + date + '" aria-pressed="' + on + '">' + (on ? 'Team ✓' : 'Eintragen') + '</button></div></div>';
+  }
+
   /* ---------- Sheet: Tag (Wochenübersicht) ---------- */
   function openDay(date) {
     var ss = sessionsOn(date);
     if (ss.length === 1) return openSession(ss[0].id);
     openSheet({ render: function () {
       var list = sessionsOn(date), w = wdOf(date);
-      var body = '<p class="eyebrow">' + (w >= 1 && w <= 4 ? 'Mannschaftstraining' : isWeekend(date) ? 'Wochenende' : 'Freitag') + '</p><h2 class="sheet-title">' + esc(fmtLong(date)) + '</h2>';
+      var body = '<p class="eyebrow">' + (isTeam(date) ? 'Mannschaftstraining' : isWeekend(date) ? 'Wochenende' : 'Ohne Mannschaftstraining') + '</p><h2 class="sheet-title">' + esc(fmtLong(date)) + '</h2>';
       body += list.length ? '<p class="subhead" style="margin:4px 0 12px">' + (list.length > 1 ? list.length + ' Einheiten an diesem Tag.' : 'Eine Einheit an diesem Tag.') + '</p><div class="card-group">' + list.map(function (s) { return sessionRow(s); }).join('') + '</div>'
         : '<div class="card" style="margin-top:12px"><p class="subhead">An diesem Tag ist keine Kellereinheit geplant.</p></div>';
+      body += '<h3 class="section-title" style="font-size:20px">Mannschaftstraining</h3>' + teamToggle(date);
       if (isWeekend(date)) body += '<h3 class="section-title" style="font-size:20px">Spieltag</h3>' + matchToggle(date);
       return { title: fmtShort(date), body: body };
     } });
@@ -1298,6 +1341,11 @@
     }
     if (!Array.isArray(d.matchDays)) d.matchDays = [];
     d.matchDays = d.matchDays.filter(isISO);
+    // Mannschaftstraining: feste Wochentage (0 = So) und Ausnahmen pro Datum; ältere Daten bekommen Mo–Do
+    if (!Array.isArray(d.teamDays)) d.teamDays = [1, 2, 3, 4];
+    d.teamDays = d.teamDays.filter(function (x, i, arr) { return x === Math.floor(x) && x >= 0 && x <= 6 && arr.indexOf(x) === i; }).sort();
+    if (!d.teamOverrides || typeof d.teamOverrides !== 'object' || Array.isArray(d.teamOverrides)) d.teamOverrides = {};
+    Object.keys(d.teamOverrides).forEach(function (k) { if (!isISO(k) || typeof d.teamOverrides[k] !== 'boolean') delete d.teamOverrides[k]; });
     if (!Array.isArray(d.weaknesses)) d.weaknesses = [];
     for (i = 0; i < d.weaknesses.length; i++) {
       var w = d.weaknesses[i];
@@ -1410,6 +1458,25 @@
       }
       case 'move-confirm': confirmMove(id); break;
       case 'match': toggleMatch(t.dataset.date); break;
+      case 'team-settings': openTeamSettings(); break;
+      case 'team-wd': {
+        var w = +t.dataset.value, ix = state.teamDays.indexOf(w);
+        if (ix === -1) state.teamDays.push(w); else state.teamDays.splice(ix, 1);
+        state.teamDays.sort();
+        refreshAuto(); save(); refresh();
+        break;
+      }
+      case 'team-day': {
+        var dt = t.dataset.date, now = isTeam(dt), def = state.teamDays.indexOf(wdOf(dt)) !== -1;
+        if (!now === def) delete state.teamOverrides[dt]; else state.teamOverrides[dt] = !now;
+        refreshAuto(); save(); refresh();
+        toast(!now ? 'Mannschaftstraining eingetragen' : 'Mannschaftstraining entfernt');
+        break;
+      }
+      case 'team-reset':
+        delete state.teamOverrides[t.dataset.date];
+        refreshAuto(); save(); refresh();
+        break;
       case 'deepen': deepen(id); break;
       case 'weak-toggle': {
         var w = state.weaknesses.filter(function (x) { return x.id === id; })[0];
