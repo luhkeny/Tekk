@@ -309,7 +309,7 @@ p { margin: 0; }
   width: 16px; height: 16px; border-radius: 50%;
   display: grid; place-items: center;
 }
-.sdot svg { width: 11px; height: 11px; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+.sdot svg { width: 10px; height: 10px; fill: none; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
 .sdot.geplant { box-shadow: inset 0 0 0 2px var(--ink); }
 .sdot.erledigt { background: var(--accent); }
 .sdot.erledigt svg { stroke: var(--ink); }
@@ -325,9 +325,9 @@ p { margin: 0; }
 .tag.team { background: var(--fill); color: var(--ink-2); }
 .tag.match { background: var(--ink); color: var(--accent); }
 .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; padding: 10px 6px 4px; font-size: 12px; color: var(--muted); }
-.legend span { display: inline-flex; align-items: center; gap: 5px; }
+.legend > span { display: inline-flex; align-items: center; gap: 5px; }
 .legend .sdot { width: 14px; height: 14px; }
-.legend .sdot svg { width: 9px; height: 9px; }
+.legend .sdot svg { width: 8px; height: 8px; }
 
 /* Stats */
 .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -476,6 +476,8 @@ p { margin: 0; }
   .pick-main { grid-template-columns: 84px minmax(0, 1fr); gap: 12px; }
 }
 
+.team-card .row-title, .team-card .row-sub { display: block; }
+.team-card .btn-row { margin-top: 12px; }
 .weekday-pick { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding: 4px; background: var(--fill); border-radius: var(--radius-m); }
 .weekday-pick .seg { padding: 0; }
 .weekday-pick .seg[aria-pressed="true"] { background: var(--ink); color: #fff; }
