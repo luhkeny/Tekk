@@ -426,7 +426,7 @@
       D.AREAS.map(function (a) { return '<button class="chip" data-action="filter" data-value="' + a.id + '" aria-pressed="' + (libFilter === a.id) + '">' + a.name + '</button>'; }).join('');
     var list = D.EXERCISES.filter(function (e) { return libFilter === 'all' || e.area === libFilter; });
     el.innerHTML = '<p class="eyebrow">Bibliothek</p><h1 class="large-title">Übungen</h1>' +
-      '<p class="subhead" style="margin:-8px 0 14px">10 Übungen für 3 × 4 m und eine Wand.</p>' +
+      '<p class="subhead" style="margin:-8px 0 14px">' + D.EXERCISES.length + ' Übungen für 3 × 4 m und eine Wand.</p>' +
       '<div class="chips" role="group" aria-label="Nach Technikbereich filtern">' + chips + '</div>' +
       '<div class="card-group">' + list.map(function (e) {
         return '<button class="row" data-action="open-ex" data-id="' + e.id + '"><span class="lib-icon">' + I.ball.replace('<svg', '<svg style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round"') + '</span>' +
