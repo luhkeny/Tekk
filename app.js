@@ -1237,7 +1237,7 @@
     var tabs = $all('.tabbar > .tab');
     var pill = $('.tab-pill'), lens = $('.tab-lens'), row = $('.lens-row'), shine = $('.lens-shine');
     var hapticInput = $('.haptic input');
-    var LIFT = 1.2, MAG = 1.2;
+    var LIFT = 1.18, LIFTY = 1.3, MAG = 1.2;
     var centers = [], cy = 0, pw = 0, ph = 0;
     var xs = new Spring(0), lift = new Spring(0);
     // Gummi: Dehnung folgt der Geschwindigkeit, schwach gedämpft -> Rückstoss beim Stoppen
@@ -1256,9 +1256,9 @@
       centers = tabs.map(function (t) { var r = t.getBoundingClientRect(); return r.left - br.left + r.width / 2; });
       var r0 = tabs[0].getBoundingClientRect();
       cy = r0.top - br.top + r0.height / 2;
-      pw = Math.max(56, r0.width - 16); ph = Math.min(50, r0.height - 8);
+      pw = Math.max(56, r0.width - 6); ph = Math.min(54, r0.height - 8);
       pill.style.width = pw + 'px'; pill.style.height = ph + 'px';
-      lens.style.width = pw * LIFT + 'px'; lens.style.height = ph * LIFT + 'px';
+      lens.style.width = pw * LIFT + 'px'; lens.style.height = ph * LIFTY + 'px';
       var cs = getComputedStyle(bar);
       row.style.width = br.width + 'px';
       row.style.height = br.height + 'px';
@@ -1274,13 +1274,14 @@
       var reduce = reduceMotion.matches;
       var restScale = reduce ? 1 : 1 + (LIFT - 1) * p;
       var lensScale = reduce ? 1 : 1 / LIFT + (1 - 1 / LIFT) * p;
+      var lensScaleY = reduce ? 1 : 1 / LIFTY + (1 - 1 / LIFTY) * p;
       var k = reduce ? 0 : st.x;
       var sx = 1 + k, sy = 1 - k * 0.55;           // lang und flach in Bewegung, gestaucht beim Rückstoss
       var rk = 0.5 * (1 - Math.min(1, p));          // Ruhe-Pille dehnt sich halb so stark
       pill.style.transform = 'translate(' + (x - pw / 2) + 'px,' + (cy - ph / 2) + 'px) scale(' + restScale * (1 + k * rk) + ',' + restScale * (1 - k * 0.55 * rk) + ')';
       pill.style.opacity = String(Math.max(0, 1 - p * 1.6));
-      var lw = pw * LIFT, lh = ph * LIFT, L = x - lw / 2, T = cy - lh / 2;
-      lens.style.transform = 'translate(' + L + 'px,' + T + 'px) scale(' + lensScale * sx + ',' + lensScale * sy + ')';
+      var lw = pw * LIFT, lh = ph * LIFTY, L = x - lw / 2, T = cy - lh / 2;
+      lens.style.transform = 'translate(' + L + 'px,' + T + 'px) scale(' + lensScale * sx + ',' + lensScaleY * sy + ')';
       shine.style.transform = 'translateX(' + (-dir * k * 60) + 'px)'; // Glanz bleibt zurück wie eine feste Lichtquelle
       lens.style.opacity = String(Math.min(1, p));
       // Vergrösserte Kopie der Leiste, ausgerichtet auf die Mitte der Linse
