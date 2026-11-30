@@ -559,9 +559,10 @@
     scrollPos[currentTab] = sc.scrollTop;
     currentTab = tab;
     $all('.view').forEach(function (v) { v.hidden = v.dataset.view !== tab; });
-    $all('.tab').forEach(function (b) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
+    $all('.tabbar > .tab').forEach(function (b) { if (b.dataset.tab === tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); });
     renderers[tab]();
     sc.scrollTop = scrollPos[tab] || 0;
+    if (tabLens) tabLens.follow(tab);
   }
 
   function refresh() {
@@ -1207,9 +1208,200 @@
     }
   });
 
-  $all('.tab').forEach(function (b) {
+  $all('.tabbar > .tab').forEach(function (b) {
     b.addEventListener('click', function () { closeAllSheets(); switchTab(b.dataset.tab); });
   });
+
+  /* ---------- Tab-Leiste: Ruhe-Pille und Glaslinse ---------- */
+  // Feder nach Apple-Parametern: response (s) und Dämpfungsverhältnis
+  function Spring(x) { this.x = x; this.v = 0; this.to = x; this.set(0.3, 1); }
+  Spring.prototype.set = function (response, damping) {
+    this.k = Math.pow(2 * Math.PI / response, 2);
+    this.c = 4 * Math.PI * damping / response;
+  };
+  Spring.prototype.step = function (dt) {
+    var n = Math.ceil(dt / (1 / 240)), h = dt / n;
+    for (var i = 0; i < n; i++) {
+      var a = -this.k * (this.x - this.to) - this.c * this.v;
+      this.v += a * h;
+      this.x += this.v * h;
+    }
+  };
+  Spring.prototype.done = function (eps) { return Math.abs(this.x - this.to) < eps && Math.abs(this.v) < eps * 10; };
+  Spring.prototype.jump = function (x) { this.x = this.to = x; this.v = 0; };
+
+  function rubber(over, dim) { var c = 0.55; return (over * dim * c) / (dim + c * Math.abs(over)); }
+
+  var tabLens = (function () {
+    var bar = $('.tabbar');
+    var tabs = $all('.tabbar > .tab');
+    var pill = $('.tab-pill'), lens = $('.tab-lens'), row = $('.lens-row');
+    var hapticInput = $('.haptic input');
+    var LIFT = 1.2, MAG = 1.2;
+    var centers = [], cy = 0, pw = 0, ph = 0;
+    var xs = new Spring(0), lift = new Spring(0);
+    var raf = 0, last = 0;
+    var mode = 'idle'; // idle | pending | tracking
+    var pid = null, startX = 0, startY = 0, holdTimer = 0, samples = [], hover = -1, suppressClick = false;
+
+    row.innerHTML = tabs.map(function (t) { return '<span class="tab">' + t.innerHTML + '</span>'; }).join('');
+    var clones = $all('.tab', row);
+
+    function idxOf(name) { for (var i = 0; i < tabs.length; i++) if (tabs[i].dataset.tab === name) return i; return 0; }
+    function measure() {
+      var br = bar.getBoundingClientRect();
+      centers = tabs.map(function (t) { var r = t.getBoundingClientRect(); return r.left - br.left + r.width / 2; });
+      var r0 = tabs[0].getBoundingClientRect();
+      cy = r0.top - br.top + r0.height / 2;
+      pw = Math.max(56, r0.width - 16); ph = Math.min(50, r0.height - 8);
+      pill.style.width = pw + 'px'; pill.style.height = ph + 'px';
+      lens.style.width = pw * LIFT + 'px'; lens.style.height = ph * LIFT + 'px';
+      var cs = getComputedStyle(bar);
+      row.style.width = br.width + 'px';
+      row.style.height = br.height + 'px';
+      row.style.padding = cs.padding;
+    }
+    function nearest(x) {
+      var best = 0;
+      for (var i = 1; i < centers.length; i++) if (Math.abs(centers[i] - x) < Math.abs(centers[best] - x)) best = i;
+      return best;
+    }
+    function render() {
+      var x = xs.x, p = Math.max(0, Math.min(1.2, lift.x));
+      var reduce = reduceMotion.matches;
+      var restScale = reduce ? 1 : 1 + (LIFT - 1) * p;
+      var lensScale = reduce ? 1 : 1 / LIFT + (1 - 1 / LIFT) * p;
+      pill.style.transform = 'translate(' + (x - pw / 2) + 'px,' + (cy - ph / 2) + 'px) scale(' + restScale + ')';
+      pill.style.opacity = String(Math.max(0, 1 - p * 1.6));
+      var lw = pw * LIFT, lh = ph * LIFT, L = x - lw / 2, T = cy - lh / 2;
+      lens.style.transform = 'translate(' + L + 'px,' + T + 'px) scale(' + lensScale + ')';
+      lens.style.opacity = String(Math.min(1, p));
+      // Vergrösserte Kopie der Leiste, ausgerichtet auf die Mitte der Linse
+      row.style.transformOrigin = x + 'px ' + cy + 'px';
+      row.style.transform = 'translate(' + (-L) + 'px,' + (-T) + 'px) scale(' + MAG + ')';
+    }
+    function tick(now) {
+      var dt = Math.min(0.032, (now - last) / 1000 || 0.016);
+      last = now;
+      if (mode !== 'tracking') xs.step(dt);
+      lift.step(dt);
+      render();
+      if (mode === 'tracking' || !xs.done(0.3) || !lift.done(0.002)) raf = requestAnimationFrame(tick);
+      else { raf = 0; xs.jump(xs.to); lift.jump(lift.to); render(); }
+    }
+    function run() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+
+    function haptic() {
+      try {
+        if (navigator.vibrate) navigator.vibrate(8);
+        else if (hapticInput) hapticInput.click(); // iOS 18+: Schalter-Klick löst einen leichten Taptic-Impuls aus
+      } catch (e) {}
+    }
+    function setHover(i) {
+      if (i === hover) return;
+      hover = i;
+      clones.forEach(function (c, k) { if (k === i) c.setAttribute('aria-current', 'page'); else c.removeAttribute('aria-current'); });
+    }
+    function clampX(x) {
+      var a = centers[0], b = centers[centers.length - 1];
+      if (x < a) return a - rubber(a - x, 60);
+      if (x > b) return b + rubber(x - b, 60);
+      return x;
+    }
+    function localX(e) { return e.clientX - bar.getBoundingClientRect().left; }
+
+    function activate(e) {
+      clearTimeout(holdTimer);
+      if (mode !== 'pending') return;
+      mode = 'tracking';
+      suppressClick = true;
+      bar.classList.add('scrubbing');
+      try { bar.setPointerCapture(pid); } catch (err) {}
+      measure();
+      xs.jump(clampX(startX));
+      xs.v = 0;
+      lift.set(reduceMotion.matches ? 0.2 : 0.32, reduceMotion.matches ? 1 : 0.78);
+      lift.to = 1;
+      setHover(nearest(xs.x));
+      haptic();
+      run();
+    }
+
+    bar.addEventListener('pointerdown', function (e) {
+      if (mode !== 'idle' || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      pid = e.pointerId; startX = localX(e); startY = e.clientY; samples = [{ t: e.timeStamp, x: startX }];
+      mode = 'pending';
+      suppressClick = false;
+      holdTimer = setTimeout(activate, 260);
+    });
+    bar.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== pid) return;
+      var x = localX(e);
+      if (mode === 'pending') {
+        var dx = Math.abs(x - startX), dy = Math.abs(e.clientY - startY);
+        if (dx > 10 && dx > dy) { startX = x; activate(e); }
+        else if (dy > 14) { mode = 'idle'; clearTimeout(holdTimer); }
+        return;
+      }
+      if (mode !== 'tracking') return;
+      // Spurphase: die Linse ist der Finger (1:1, keine Feder)
+      xs.jump(clampX(x));
+      samples.push({ t: e.timeStamp, x: x });
+      while (samples.length > 2 && e.timeStamp - samples[0].t > 100) samples.shift();
+      var i = nearest(xs.x);
+      if (i !== hover) {
+        setHover(i);
+        haptic();
+        switchTab(tabs[i].dataset.tab); // Seite wechselt sofort, ohne Animation
+      }
+    });
+    function end(e) {
+      if (e.pointerId !== pid) return;
+      clearTimeout(holdTimer);
+      if (mode !== 'tracking') { mode = 'idle'; pid = null; return; }
+      mode = 'idle'; pid = null;
+      bar.classList.remove('scrubbing');
+      // Loslassphase: Schwung mitnehmen, auf den nächsten Tab einrasten
+      var a = samples[0], b = samples[samples.length - 1];
+      var vel = b && a && b.t > a.t ? (b.x - a.x) / ((b.t - a.t) / 1000) : 0;
+      var d = 0.97, projected = xs.x + (vel / 1000) * d / (1 - d);
+      var target = nearest(projected);
+      var reduce = reduceMotion.matches;
+      xs.set(reduce ? 0.2 : 0.36, reduce ? 1 : 0.8);
+      xs.v = reduce ? 0 : vel;
+      xs.to = centers[target];
+      lift.set(reduce ? 0.2 : 0.3, 1);
+      lift.to = 0;
+      setHover(target);
+      if (tabs[target].dataset.tab !== currentTab) { haptic(); switchTab(tabs[target].dataset.tab); }
+      run();
+      setTimeout(function () { suppressClick = false; }, 0);
+    }
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
+    bar.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    // Nach einer Linsen-Geste keinen zusätzlichen Tipp auslösen
+    bar.addEventListener('click', function (e) { if (suppressClick) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+    window.addEventListener('resize', function () { measure(); xs.jump(centers[idxOf(currentTab)]); render(); });
+
+    measure();
+    xs.jump(centers[idxOf(currentTab)]);
+    render();
+
+    return {
+      // Ruhe-Pille folgt dem aktiven Tab (Tipp oder Linse)
+      follow: function (name) {
+        if (mode === 'tracking') return;
+        measure();
+        var i = idxOf(name);
+        setHover(i);
+        xs.set(reduceMotion.matches ? 0.18 : 0.3, 1);
+        xs.to = centers[i];
+        run();
+      }
+    };
+  })();
 
   document.addEventListener('change', function (e) {
     var t = e.target;
