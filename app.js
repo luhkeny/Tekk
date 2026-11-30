@@ -586,7 +586,46 @@
     renderLayer(l);
     layer.getBoundingClientRect(); // Startzustand festhalten
     layer.classList.add('open');
+    attachSheetDrag(l);
     return l;
+  }
+
+  // Der Griff oben sieht ziehbar aus, also ist er es auch: 1:1 nach unten, Wurf oder halbe Strecke schliesst
+  function attachSheetDrag(l) {
+    var bar = $('.sheet-bar', l.el), sheet = $('.sheet', l.el), scrim = $('.scrim', l.el);
+    var pid = null, y0 = 0, t0 = 0, dy = 0, h = 1, hist = [];
+    bar.addEventListener('pointerdown', function (e) {
+      if (pid !== null || e.target.closest('button') || sheets[sheets.length - 1] !== l) return;
+      pid = e.pointerId; y0 = e.clientY; t0 = performance.now(); dy = 0; hist = [{ t: t0, y: 0 }];
+      h = sheet.getBoundingClientRect().height || 1;
+      try { bar.setPointerCapture(pid); } catch (err) {}
+      sheet.style.transition = 'none';
+      scrim.style.transition = 'none';
+    });
+    bar.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== pid) return;
+      var raw = e.clientY - y0;
+      dy = raw >= 0 ? raw : -rubber(-raw, 80); // nach oben nur mit Widerstand
+      sheet.style.transform = 'translateY(' + dy + 'px)';
+      scrim.style.opacity = String(Math.max(0, 1 - Math.max(0, dy) / h));
+      var now = performance.now();
+      hist.push({ t: now, y: dy });
+      while (hist.length > 2 && now - hist[0].t > 80) hist.shift();
+    });
+    function end(e) {
+      if (e.pointerId !== pid) return;
+      pid = null;
+      var a = hist[0], b = hist[hist.length - 1];
+      var v = b.t > a.t ? (b.y - a.y) / (b.t - a.t) : 0; // px/ms
+      if (performance.now() - b.t > 60) v = 0;
+      var dismiss = dy > h * 0.35 || (dy > 24 && v > 0.45);
+      // Inline-Werte lösen: die CSS-Transition läuft vom aktuellen Bildschirmwert weiter
+      sheet.style.transition = ''; scrim.style.transition = '';
+      sheet.style.transform = ''; scrim.style.opacity = '';
+      if (dismiss) closeSheet();
+    }
+    bar.addEventListener('pointerup', end);
+    bar.addEventListener('pointercancel', end);
   }
 
   function renderLayer(l) {
@@ -880,6 +919,50 @@
     return { value: parseInt(str, 10) };
   }
 
+  function showFieldError(root, elId, inputs, msg) {
+    var p = $('#' + elId, root);
+    if (!p) return;
+    if (msg) { p.textContent = msg; p.hidden = false; } else { p.hidden = true; }
+    (inputs || []).forEach(function (inp) { inp.classList.toggle('invalid', !!msg); });
+  }
+  function checkDur(root) {
+    var durIn = $('#f-dur', root), dur = durIn.value.trim();
+    if (dur === '') return { value: null, inputs: [durIn], msg: 'Trag ein, wie viele Minuten du trainiert hast.' };
+    if (!/^\d{1,3}$/.test(dur) || +dur < 1 || +dur > 600) return { value: null, inputs: [durIn], msg: 'Gib eine Zahl von 1 bis 600 ein.' };
+    return { value: parseInt(dur, 10), inputs: [durIn], msg: null };
+  }
+  function checkMeasure(root, exId, i) {
+    var ex = EX[exId];
+    var m = $('#m-' + i, root), value = null, msg = null, inputs = [];
+    var type = ex.measure.type;
+    if (type === 'scale') {
+      var sb = $('[aria-pressed="true"]', m);
+      value = sb ? parseInt(sb.dataset.value, 10) : null;
+    } else if (type === 'ratio') {
+      var hIn = $('[data-part="hits"]', m), aIn = $('[data-part="att"]', m);
+      inputs = [hIn, aIn];
+      var h = parseCount(hIn.value), a = parseCount(aIn.value);
+      if (h.empty && a.empty) value = null;
+      else if (h.error || a.error) msg = h.error || a.error;
+      else if (h.empty || a.empty) msg = 'Trag Treffer und Versuche ein oder lass beide leer.';
+      else if (a.value === 0) msg = 'Versuche müssen mindestens 1 sein. Lass beide Felder leer, wenn du nicht gemessen hast.';
+      else if (h.value > a.value) msg = 'Es kann nicht mehr Treffer als Versuche geben.';
+      else value = { hits: h.value, att: a.value };
+    } else if (type === 'seconds') {
+      inputs = [m];
+      var str = m.value.trim().replace(',', '.');
+      if (str === '') value = null;
+      else if (!/^\d{1,3}(\.\d)?$/.test(str)) msg = 'Gib Sekunden ein, zum Beispiel 18 oder 18,5 (höchstens 999).';
+      else if (ex.measure.better === 'lower' && parseFloat(str) === 0) msg = 'Die Zeit muss grösser als 0 sein.';
+      else value = parseFloat(str);
+    } else {
+      inputs = [m];
+      var c = parseCount(m.value);
+      if (c.error) msg = c.error; else if (!c.empty) value = c.value;
+    }
+    return { value: value, msg: msg, inputs: inputs };
+  }
+
   function saveLog(id) {
     var s = sessionById(id);
     var root = sheets[sheets.length - 1].el;
@@ -895,49 +978,20 @@
     if (!isISO(date)) { $('#f-date', root).classList.add('invalid'); errors++; firstErr = firstErr || $('#f-date', root); }
     else $('#f-date', root).classList.remove('invalid');
 
-    var durIn = $('#f-dur', root);
-    var dur = durIn.value.trim(), duration = null;
-    if (dur === '') setErr('e-dur', [durIn], 'Trag ein, wie viele Minuten du trainiert hast.');
-    else if (!/^\d{1,3}$/.test(dur) || +dur < 1 || +dur > 600) setErr('e-dur', [durIn], 'Gib eine Zahl von 1 bis 600 ein.');
-    else { duration = parseInt(dur, 10); setErr('e-dur', [durIn], null); }
+    var rd = checkDur(root);
+    setErr('e-dur', rd.inputs, rd.msg);
+    var duration = rd.value;
 
     var intBtn = $('#f-int [aria-pressed="true"]', root);
     var intensity = intBtn ? intBtn.dataset.value : null;
     setErr('e-int', [], intensity ? null : 'Wähle die tatsächliche Intensität.');
 
     var entries = s.exercises.map(function (b, i) {
-      var ex = EX[b.exId];
       var vb = $('[data-variant-group="' + i + '"] [aria-pressed="true"]', root);
       var variant = vb ? vb.dataset.value : b.variant;
-      var m = $('#m-' + i, root), value = null, msg = null, inputs = [];
-      var type = ex.measure.type;
-      if (type === 'scale') {
-        var sb = $('[aria-pressed="true"]', m);
-        value = sb ? parseInt(sb.dataset.value, 10) : null;
-      } else if (type === 'ratio') {
-        var hIn = $('[data-part="hits"]', m), aIn = $('[data-part="att"]', m);
-        inputs = [hIn, aIn];
-        var h = parseCount(hIn.value), a = parseCount(aIn.value);
-        if (h.empty && a.empty) value = null;
-        else if (h.error || a.error) msg = h.error || a.error;
-        else if (h.empty || a.empty) msg = 'Trag Treffer und Versuche ein oder lass beide leer.';
-        else if (a.value === 0) msg = 'Versuche müssen mindestens 1 sein. Lass beide Felder leer, wenn du nicht gemessen hast.';
-        else if (h.value > a.value) msg = 'Es kann nicht mehr Treffer als Versuche geben.';
-        else value = { hits: h.value, att: a.value };
-      } else if (type === 'seconds') {
-        inputs = [m];
-        var str = m.value.trim().replace(',', '.');
-        if (str === '') value = null;
-        else if (!/^\d{1,3}(\.\d)?$/.test(str)) msg = 'Gib Sekunden ein, zum Beispiel 18 oder 18,5 (höchstens 999).';
-        else if (ex.measure.better === 'lower' && parseFloat(str) === 0) msg = 'Die Zeit muss grösser als 0 sein.';
-        else value = parseFloat(str);
-      } else {
-        inputs = [m];
-        var c = parseCount(m.value);
-        if (c.error) msg = c.error; else if (!c.empty) value = c.value;
-      }
-      setErr('e-m-' + i, inputs, msg);
-      return { exId: b.exId, variant: variant, value: value };
+      var r = checkMeasure(root, b.exId, i);
+      setErr('e-m-' + i, r.inputs, r.msg);
+      return { exId: b.exId, variant: variant, value: r.value };
     });
 
     if (errors) {
@@ -964,6 +1018,7 @@
     s.status = 'erledigt';
     flashBadge = { id: id, delay: 140 }; // erst sichtbar, wenn das Formular-Sheet weggleitet
     if (!save()) return;
+    haptic();
     closeSheet();
     refresh();
     toast(existing ? 'Eintrag aktualisiert' : 'Einheit gespeichert');
@@ -1212,6 +1267,15 @@
     b.addEventListener('click', function () { closeAllSheets(); switchTab(b.dataset.tab); });
   });
 
+  /* ---------- Haptik: Taptic-Impuls für Einrasten und Erfolg ---------- */
+  function haptic() {
+    try {
+      var hi = $('.haptic input');
+      if (navigator.vibrate) navigator.vibrate(8);
+      else if (hi) hi.click(); // iOS 18+: Schalter-Klick löst einen leichten Taptic-Impuls aus
+    } catch (e) {}
+  }
+
   /* ---------- Tab-Leiste: Ruhe-Pille und Glaslinse ---------- */
   // Feder nach Apple-Parametern: response (s) und Dämpfungsverhältnis
   function Spring(x) { this.x = x; this.v = 0; this.to = x; this.set(0.3, 1); }
@@ -1236,13 +1300,15 @@
     var bar = $('.tabbar');
     var tabs = $all('.tabbar > .tab');
     var pill = $('.tab-pill'), lens = $('.tab-lens'), row = $('.lens-row'), shine = $('.lens-shine');
-    var hapticInput = $('.haptic input');
     var LIFT = 1.18, LIFTY = 1.3, MAG = 1.2;
     var centers = [], lefts = [], cy = 0, pw = 0, ph = 0, masked = false;
     var xs = new Spring(0), lift = new Spring(0);
     // Gummi: Dehnung folgt der Geschwindigkeit, schwach gedämpft -> Rückstoss beim Stoppen
     var st = new Spring(0); st.set(0.34, 0.42);
     var dir = 1, fingerV = 0;
+    // Versatz zwischen Finger und Linse: startet beim aktuellen Bildschirmwert und gleitet auf 0
+    var off = new Spring(0); off.set(0.28, 1);
+    var fingerX = 0;
     var raf = 0, last = 0;
     var mode = 'idle'; // idle | pending | tracking
     var pid = null, startX = 0, startY = 0, holdTimer = 0, samples = [], hover = -1, suppressClick = false;
@@ -1308,6 +1374,9 @@
       last = now;
       if (mode !== 'tracking') { xs.step(dt); fingerV = xs.v; }
       else {
+        off.step(dt);
+        xs.jump(clampX(fingerX + off.x));
+        checkHover();
         // Finger steht still, wenn seit 40 ms keine Bewegung kam
         var lastS = samples[samples.length - 1];
         if (!lastS || performance.now() - lastS.t > 40) fingerV = 0;
@@ -1322,12 +1391,6 @@
     }
     function run() { if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); } }
 
-    function haptic() {
-      try {
-        if (navigator.vibrate) navigator.vibrate(8);
-        else if (hapticInput) hapticInput.click(); // iOS 18+: Schalter-Klick löst einen leichten Taptic-Impuls aus
-      } catch (e) {}
-    }
     function setHover(i) {
       if (i === hover) return;
       hover = i;
@@ -1349,13 +1412,27 @@
       bar.classList.add('scrubbing');
       try { bar.setPointerCapture(pid); } catch (err) {}
       measure();
-      xs.jump(clampX(startX));
+      // Vom aktuellen Bildschirmwert aus starten: die Linse gleitet unter den Finger, statt zu springen
+      fingerX = startX;
+      off.jump(xs.x - startX);
+      off.to = 0;
       xs.v = 0;
+      var under = nearest(startX);
+      if (tabs[under].dataset.tab !== currentTab) switchTab(tabs[under].dataset.tab);
       lift.set(reduceMotion.matches ? 0.2 : 0.32, reduceMotion.matches ? 1 : 0.78);
       lift.to = 1;
-      setHover(nearest(xs.x));
+      setHover(under);
       haptic();
       run();
+    }
+    function checkHover() {
+      if (Math.abs(off.x) > pw / 2) return; // während die Linse noch zum Finger gleitet, nicht durchschalten
+      var i = nearest(xs.x);
+      if (i !== hover) {
+        setHover(i);
+        haptic();
+        switchTab(tabs[i].dataset.tab); // Seite wechselt sofort, ohne Animation
+      }
     }
 
     bar.addEventListener('pointerdown', function (e) {
@@ -1376,17 +1453,13 @@
       }
       if (mode !== 'tracking') return;
       // Spurphase: die Linse ist der Finger (1:1, keine Feder)
-      xs.jump(clampX(x));
+      fingerX = x;
+      xs.jump(clampX(x + off.x));
       samples.push({ t: performance.now(), x: x });
       while (samples.length > 2 && samples[samples.length - 1].t - samples[0].t > 80) samples.shift();
       var s0 = samples[0], s1 = samples[samples.length - 1];
       if (s1.t > s0.t) fingerV = (s1.x - s0.x) / ((s1.t - s0.t) / 1000);
-      var i = nearest(xs.x);
-      if (i !== hover) {
-        setHover(i);
-        haptic();
-        switchTab(tabs[i].dataset.tab); // Seite wechselt sofort, ohne Animation
-      }
+      checkHover();
     });
     function end(e) {
       if (e.pointerId !== pid) return;
@@ -1445,6 +1518,18 @@
       save(); refresh();
     } else if (t.id === 'importFile') {
       importFile(t.files && t.files[0]);
+    }
+  });
+
+  // Eingaben direkt beim Verlassen eines Felds prüfen, nicht erst beim Speichern
+  document.addEventListener('focusout', function (e) {
+    var t = e.target, root = t.closest && t.closest('.sheet-layer');
+    if (!root || !$('#f-dur', root)) return;
+    if (t.id === 'f-dur' && t.value.trim() !== '') { var r = checkDur(root); showFieldError(root, 'e-dur', r.inputs, r.msg); }
+    var blk = t.closest('[data-block]');
+    if (blk && !(e.relatedTarget && blk.contains(e.relatedTarget))) {
+      var i = +blk.dataset.block, rm = checkMeasure(root, blk.dataset.ex, i);
+      showFieldError(root, 'e-m-' + i, rm.inputs, rm.msg);
     }
   });
 
