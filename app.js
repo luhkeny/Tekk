@@ -424,6 +424,33 @@
       '</svg>';
   }
 
+
+  /* ---------- Intensität: was sie für die Einheit bedeutet ---------- */
+  var INT_HINT = {
+    leicht: 'Lockeres Tempo, Fokus auf saubere Technik. Messen ist heute freiwillig.',
+    mittel: 'Zügiges Tempo mit kurzen Pausen.',
+    hoch: 'Volles Tempo, heute darfst du Bestwerte jagen.'
+  };
+  // Vorschlag für die Variante eines Blocks, abhängig von der geplanten Intensität.
+  // Wird nur vorgeschlagen, nie automatisch gesetzt, damit Messwerte vergleichbar bleiben.
+  function variantSuggestion(s, b) {
+    if (s.intensity === 'hoch' && b.variant === 'standard') {
+      var c = compare(b.exId, 'standard');
+      var ready = c && c.count >= 2 && (EX[b.exId].measure.type !== 'scale' || c.cur.num >= 4);
+      if (ready) return { v: 'schwer', why: 'Standard sitzt, heute ist ein harter Tag.' };
+    }
+    if (s.intensity === 'leicht' && b.variant === 'schwer') return { v: 'standard', why: 'Heute ist ein leichter Tag.' };
+    return null;
+  }
+  // Fühlten sich leicht geplante Einheiten zuletzt hart an?
+  function intensityWarning() {
+    var light = state.logs.filter(function (l) {
+      var s = sessionById(l.sessionId), plan = l.planned || (s && s.intensity);
+      return plan === 'leicht' && l.intensity;
+    }).sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 3);
+    return light.filter(function (l) { return l.intensity === 'hoch'; }).length >= 2;
+  }
+
   /* ---------- Cockpit ---------- */
   function renderCockpit() {
     var el = $('#view-cockpit');
@@ -459,7 +486,7 @@
         '<p class="subhead">' + esc(fmtLong(s.date)) + ' · Tag ' + s.day + ' von 30</p></div></div>' +
         '<div class="meta-row">' + (s.status === 'verschoben' ? statusBadge(s) : '') + (s.isTest ? '<span class="badge test">Test</span>' : '') + '<span class="meta">' + plannedMinutes(s) + ' Min. geplant</span><span class="meta accent">' + INT_LABEL[s.intensity] + ' geplant</span>' +
         (isMatch(s.date) ? '<span class="meta warn">Spieltag</span>' : '') + '</div>' +
-        (isMatch(s.date) ? '<p class="helper">Heute ist Spieltag. Halte die Einheit kurz und locker oder lass sie aus.</p>' : '') +
+        (isMatch(s.date) ? '<p class="helper">Heute ist Spieltag. Halte die Einheit kurz und locker oder lass sie aus.</p>' : '<p class="helper">' + esc(INT_HINT[s.intensity]) + '</p>') +
         '<ul class="ex-list">' + s.exercises.map(function (b, i) {
           return '<li><span class="ex-index">' + (i + 1) + '</span><span class="ex-name">' + esc(EX[b.exId].name) +
             (b.variant !== 'standard' ? '<small>' + VAR_LABEL[b.variant] + '</small>' : '') + '</span><span class="ex-min">' + b.minutes + ' Min.</span></li>';
@@ -473,6 +500,10 @@
       html += '<div class="card today' + e(0, 12, 280) + '"><p class="caption">Heute</p><h2>Keine offene Einheit</h2>' +
         '<p class="subhead">Alle Einheiten sind erledigt, ausgelassen oder liegen in der Vergangenheit. Im Trainingsplan kannst du eine Einheit auf ein neues Datum verschieben.</p>' +
         '<div class="btn-row" style="grid-template-columns:1fr"><button class="btn btn-secondary" data-action="tab" data-tab="plan">Zum Trainingsplan</button></div></div>';
+    }
+
+    if (intensityWarning()) {
+      html += '<div class="card suggest-card"><p class="subhead"><strong>Achtung, Belastung:</strong> Deine leicht geplanten Einheiten haben sich zuletzt hart angefühlt. Nimm an Teamtagen bewusst Tempo raus oder wähle die leichtere Variante.</p></div>';
     }
 
     // Woche
@@ -882,7 +913,13 @@
       '<div class="block-head"><div class="block-title"><span class="caption">Dauer</span><span class="headline">' + plannedMinutes(s) + ' Min.</span></div></div>' +
       '<div class="field" style="margin-top:14px"><span class="label">Intensität' + (s.intensityAuto ? ' · automatisch' : '') + '</span><div class="seg-group">' +
       INTENSITIES.map(function (it) { return seg('intensity', it, s.intensity, INT_LABEL[it]).replace('data-action="intensity"', 'data-action="intensity" data-id="' + id + '"'); }).join('') + '</div>' +
-      (!s.intensityAuto ? '<button class="link-btn" data-action="intensity-auto" data-id="' + id + '">Automatisch nach Wochentag planen</button>' : '') + '</div></div>';
+      (!s.intensityAuto ? '<button class="link-btn" data-action="intensity-auto" data-id="' + id + '">Automatisch nach Wochentag planen</button>' : '') + '</div>' +
+      '<p class="helper">' + esc(INT_HINT[s.intensity]) + '</p>' +
+      s.exercises.map(function (b, i) {
+        var sg = variantSuggestion(s, b);
+        return sg ? '<div class="suggest"><span>Vorschlag für Block ' + (i + 1) + ' (' + esc(EX[b.exId].name) + '): <strong>' + VAR_LABEL[sg.v] + '</strong>. ' + esc(sg.why) + '</span>' +
+          '<button class="link-btn" data-action="variant" data-id="' + id + '" data-i="' + i + '" data-value="' + sg.v + '">Übernehmen</button></div>' : '';
+      }).join('') + '</div>';
 
     // Tatsächlich
     body += '<h3 class="section-title" style="font-size:20px">Tatsächlich</h3>';
@@ -1091,7 +1128,7 @@
           '<p class="subhead" style="margin-top:4px">Geplant: ' + plannedMinutes(s) + ' Min., ' + INT_LABEL[s.intensity] + '. Trag hier ein, was du wirklich gemacht hast.</p>' +
           '<div class="field"><label for="f-date">Tatsächliches Datum</label><input class="input" type="date" id="f-date" value="' + (log ? log.date : todayISO()) + '"></div>' +
           '<div class="field"><label for="f-dur">Dauer</label><div class="input-unit"><input class="input num" id="f-dur" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="3" placeholder="z. B. 30" value="' + (log && log.duration != null ? log.duration : '') + '"><span class="unit">Minuten</span></div><p class="error" id="e-dur" hidden></p></div>' +
-          '<div class="field"><span class="label">Intensität</span><div class="seg-group" id="f-int">' + INTENSITIES.map(function (it) {
+          '<div class="field"><span class="label">Wie anstrengend war es? (optional)</span><div class="seg-group" id="f-int">' + INTENSITIES.map(function (it) {
             return '<button type="button" class="seg" data-action="f-int" data-value="' + it + '" aria-pressed="' + (log ? log.intensity === it : false) + '">' + INT_LABEL[it] + '</button>';
           }).join('') + '</div><p class="error" id="e-int" hidden></p></div>';
 
@@ -1192,7 +1229,7 @@
 
     var intBtn = $('#f-int [aria-pressed="true"]', root);
     var intensity = intBtn ? intBtn.dataset.value : null;
-    setErr('e-int', [], intensity ? null : 'Wähle die tatsächliche Intensität.');
+    // Intensität ist freiwillig
 
     var entries = s.exercises.map(function (b, i) {
       var vb = $('[data-variant-group="' + i + '"] [aria-pressed="true"]', root);
@@ -1219,6 +1256,7 @@
       date: date,
       duration: duration,
       intensity: intensity,
+      planned: s.intensity,
       note: note,
       entries: entries,
       createdAt: existing ? existing.createdAt : now,
@@ -1333,6 +1371,7 @@
       if (!isISO(l.date)) return fail('Ein Protokolldatum ist ungültig.');
       if (l.duration != null && !(typeof l.duration === 'number' && l.duration >= 0 && l.duration <= 600)) return fail('Eine Dauer ist ungültig.');
       if (l.intensity != null && INTENSITIES.indexOf(l.intensity) === -1) return fail('Eine Intensität im Protokoll ist ungültig.');
+      if (l.planned != null && INTENSITIES.indexOf(l.planned) === -1) delete l.planned;
       if (l.note != null && typeof l.note !== 'string') return fail('Eine Notiz ist ungültig.');
       l.note = l.note || '';
       if (!Array.isArray(l.entries)) l.entries = [];
@@ -1500,7 +1539,9 @@
       }
       case 'f-int':
       case 'f-var': {
+        var wasOn = t.getAttribute('aria-pressed') === 'true';
         $all('.seg', t.parentNode).forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); });
+        if (a === 'f-int' && wasOn) t.setAttribute('aria-pressed', 'false');
         if (a === 'f-int') { var ei = $('#e-int'); if (ei) ei.hidden = true; }
         if (a === 'f-var') {
           var blk = t.closest('[data-block]');
@@ -1726,6 +1767,10 @@
         '<h2 class="sheet-title">' + esc(ex.name) + '</h2>' +
         '<div class="live-ex"><div class="live-anim">' + exAnimSVG(ex) + '</div><div><p class="instruction" style="margin-top:0">' + esc(instr) + '</p>' +
         '<button class="link-btn" data-action="open-ex" data-id="' + ex.id + '">Anleitung</button></div></div>' +
+        (function () {
+          var sg = variantSuggestion(s, { exId: b.exId, variant: blk.variant });
+          return sg ? '<div class="suggest" style="margin-top:12px"><span>Vorschlag: <strong>' + VAR_LABEL[sg.v] + '</strong>. ' + esc(sg.why) + '</span><button class="link-btn" data-action="live-var" data-value="' + sg.v + '">Übernehmen</button></div>' : '';
+        })() +
         '<div class="seg-group" style="margin-top:12px">' + VARIANTS.map(function (v) { return '<button class="seg" data-action="live-var" data-value="' + v + '" aria-pressed="' + (blk.variant === v) + '">' + VAR_LABEL[v] + '</button>'; }).join('') + '</div>' +
         '<div class="card live-timer"><div class="lt-row"><div><span class="caption" id="lv-blabel">Noch</span><span class="lt-time num" id="lv-block">' + b.minutes + ':00</span></div>' +
         '<button class="btn btn-secondary lt-pause" data-action="live-pause">' + (live.pausedAt ? 'Weiter' : 'Pause') + '</button></div>' +
@@ -1745,7 +1790,7 @@
         }).join('') + '</div>' +
         '<div class="field"><label for="lv-date">Datum</label><input class="input" type="date" id="lv-date" value="' + todayISO() + '"></div>' +
         '<div class="field"><label for="lv-dur">Dauer (gemessen)</label><div class="input-unit"><input class="input num" id="lv-dur" type="text" inputmode="numeric" maxlength="3" value="' + mins + '"><span class="unit">Minuten</span></div><p class="error" id="lv-e-dur" hidden></p></div>' +
-        '<div class="field"><span class="label">Intensität</span><div class="seg-group" id="lv-int">' + INTENSITIES.map(function (it) { return '<button type="button" class="seg" data-action="lv-int" data-value="' + it + '" aria-pressed="false">' + INT_LABEL[it] + '</button>'; }).join('') + '</div><p class="error" id="lv-e-int" hidden></p></div>' +
+        '<div class="field"><span class="label">Wie anstrengend war es? (optional)</span><div class="seg-group" id="lv-int">' + INTENSITIES.map(function (it) { return '<button type="button" class="seg" data-action="lv-int" data-value="' + it + '" aria-pressed="false">' + INT_LABEL[it] + '</button>'; }).join('') + '</div><p class="error" id="lv-e-int" hidden></p></div>' +
         '<div class="field"><label for="lv-note">Notiz (optional)</label><textarea class="input" id="lv-note" maxlength="2000" rows="3" placeholder="Was lief gut? Was willst du üben?"></textarea></div>' +
         '<button class="link-btn" style="margin-top:16px" data-action="live-discard">Training verwerfen</button>';
       foot = '<div class="btn-row"><button class="btn btn-secondary" data-action="live-back">Zurück</button><button class="btn btn-primary" data-action="live-save">Einheit speichern</button></div>';
@@ -1833,7 +1878,8 @@
       case 'live-end': live.ret = live.i; goBlock(n); return true;
       case 'live-back': goBlock(Math.min(live.ret || 0, n - 1)); return true;
       case 'lv-int':
-        $all('#lv-int .seg').forEach(function (x) { x.setAttribute('aria-pressed', String(x === t)); });
+        var lvOn = t.getAttribute('aria-pressed') === 'true';
+        $all('#lv-int .seg').forEach(function (x) { x.setAttribute('aria-pressed', String(!lvOn && x === t)); });
         var ei = $('#lv-e-int'); if (ei) ei.hidden = true;
         return true;
       case 'live-discard':
@@ -1886,7 +1932,7 @@
     if (!/^\d{1,3}$/.test(dur) || +dur < 1 || +dur > 600) { eDur.textContent = 'Gib eine Zahl von 1 bis 600 ein.'; eDur.hidden = false; durIn.classList.add('invalid'); errs++; }
     else { eDur.hidden = true; durIn.classList.remove('invalid'); }
     var ib = $('#lv-int [aria-pressed="true"]', root), eInt = $('#lv-e-int', root);
-    if (!ib) { eInt.textContent = 'Wähle die tatsächliche Intensität.'; eInt.hidden = false; errs++; }
+    // Intensität ist freiwillig
     if (errs) { toast('Bitte prüf die markierten Felder.', true); return; }
     var entries = s.exercises.map(function (b, k) {
       var ex = EX[b.exId], blk = live.blocks[k], best = bestOf(ex, blk.attempts);
@@ -1896,7 +1942,7 @@
     });
     var write = function () {
       var existing = logFor(s.id), now = new Date().toISOString();
-      var log = { id: existing ? existing.id : uid('l'), sessionId: s.id, date: date, duration: parseInt(dur, 10), intensity: ib.dataset.value,
+      var log = { id: existing ? existing.id : uid('l'), sessionId: s.id, date: date, duration: parseInt(dur, 10), intensity: ib ? ib.dataset.value : null, planned: s.intensity,
         note: $('#lv-note', root).value.trim(), entries: entries, createdAt: existing ? existing.createdAt : now, updatedAt: now };
       if (existing) state.logs[state.logs.indexOf(existing)] = log; else state.logs.push(log);
       s.status = 'erledigt';

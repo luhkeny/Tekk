@@ -929,6 +929,16 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 }
 
 
+.suggest {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 10px; padding: 10px 12px;
+  border-radius: var(--radius-m);
+  background: var(--accent-soft);
+  font-size: 0.8824rem; color: var(--ink-2);
+}
+.suggest .link-btn { flex: none; min-height: 36px; }
+.suggest-card { margin-top: 12px; background: #FFF8E5; }
+
 /* ============ Training live ============ */
 .btn-start { margin-top: 16px; min-height: 58px; font-size: 1.0588rem; }
 .btn-start svg { width: 20px; height: 20px; }
