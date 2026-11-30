@@ -75,6 +75,18 @@ input, textarea, select { font-size: max(16px, 0.9412rem); }
 [hidden] { display: none !important; }
 svg { display: block; }
 
+/* App-Oberfläche: langes Drücken markiert keinen Text (Eingaben und Notizen bleiben markierbar) */
+.app, .live, #sheets, .dialog-layer {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input, textarea, .note-text {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
 /* ============ Layout ============ */
 .app {
   position: fixed;
@@ -954,17 +966,17 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
 .live-head {
   flex: none;
   display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 10px;
-  padding: calc(var(--safe-top) + 10px) calc(var(--safe-right) + 10px) 10px calc(var(--safe-left) + 16px);
-  background: var(--ink); color: #fff;
+  padding: calc(var(--safe-top) + 6px) calc(var(--safe-right) + 10px) 10px calc(var(--safe-left) + 16px);
+  background: var(--bg); color: var(--ink);
+  box-shadow: 0 0.5px 0 var(--line);
 }
-.live-head .caption { color: rgba(255, 255, 255, 0.7); display: block; }
+.live-head .caption { color: var(--muted); display: block; }
 .lh-total { display: block; font-size: 1.7647rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 .lh-steps { display: flex; gap: 6px; }
-.lh-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); }
+.lh-dot { width: 8px; height: 8px; border-radius: 50%; background: rgba(15, 61, 42, 0.18); }
 .lh-dot.done { background: var(--accent); }
-.lh-dot.cur { background: #fff; }
-.lh-end { color: #fff; }
-.lh-end:active { background: rgba(255, 255, 255, 0.12); }
+.lh-dot.cur { background: var(--ink); }
+.lh-end { color: var(--good); }
 .live-body {
   flex: 1; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   padding: 16px calc(var(--safe-right) + 16px) 24px calc(var(--safe-left) + 16px);
