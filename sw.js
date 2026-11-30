@@ -1,6 +1,6 @@
 /* Tekk – Service Worker: Cache-first für die App-Hülle */
 // Bei jedem Update die Version erhöhen (tekk-v2, tekk-v3 …), alte Caches werden beim Aktivieren gelöscht.
-var CACHE = 'tekk-v10';
+var CACHE = 'tekk-v11';
 var ASSETS = [
   './',
   './index.html',

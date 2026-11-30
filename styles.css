@@ -395,7 +395,8 @@ p { margin: 0; }
   margin: 0 calc(-16px - var(--safe-right)) 14px calc(-16px - var(--safe-left));
   padding: 2px calc(16px + var(--safe-right)) 2px calc(16px + var(--safe-left));
   scrollbar-width: none;
-  overscroll-behavior-x: contain;
+  overscroll-behavior: contain;
+  touch-action: pan-x; /* nur seitlich wischen, nicht rauf und runter */
 }
 .chips::-webkit-scrollbar { display: none; }
 .chip {

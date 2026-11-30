@@ -275,11 +275,13 @@
     a.ball.forEach(function (f) { inc(f[1], f[2] - 9 * (f[3] || 0), 10 + 4 * (f[3] || 0)); });
     ['L', 'R', 'P'].forEach(function (k) { (a[k] || []).forEach(function (f) { inc(f[1], f[2], 11); }); });
     (a.cones || []).forEach(function (c) { inc(c[0], c[1], 8); });
+    (a.arrows || []).forEach(function (ar) { ar.forEach(function (q) { inc(q[0], q[1], 4); }); });
+    (a.labels || []).forEach(function (lb) { var hw = lb[2].length * 1.4 + 2; x0 = Math.min(x0, lb[0] - hw); x1 = Math.max(x1, lb[0] + hw); y0 = Math.min(y0, lb[1] - 6); y1 = Math.max(y1, lb[1] + 3); });
     if (a.wall) inc(60, 0, 2);
     var size = Math.max(52, x1 - x0, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
     var vb = (cx - size / 2).toFixed(1) + ' ' + (cy - size / 2).toFixed(1) + ' ' + size.toFixed(1) + ' ' + size.toFixed(1);
     var g = '<rect x="-200" y="-200" width="520" height="520" fill="#EAF4E4"/>';
-    if (a.wall) g += '<rect x="-200" y="-200" width="520" height="208" fill="#C5D1C9"/><path d="M-200 8.5H320" stroke="#8FA096" stroke-width="1"/><text x="' + (cx - size / 2 + 4).toFixed(1) + '" y="6" font-size="5" font-weight="700" fill="#5F7268" font-family="-apple-system, system-ui, sans-serif">WAND</text>';
+    if (a.wall) g += '<rect x="-200" y="-200" width="520" height="208" fill="#C5D1C9"/><path d="M-200 8.5H320" stroke="#8FA096" stroke-width="1"/>';
     if (a.target) g += '<rect class="a-target" x="48" y="3" width="24" height="5" rx="1" fill="#7ED957" fill-opacity="0.35" stroke="#2A7A18" stroke-width="1.2"/>';
     if (a.line) g += '<path d="M44 ' + a.line + 'H76" stroke="#0F3D2A" stroke-opacity="0.45" stroke-width="1.2" stroke-dasharray="3 2"/>';
     (a.cones || []).forEach(function (c) {
@@ -287,7 +289,19 @@
     });
     var cut = a.fade ? a.fade[0] : 1;
     var pts = a.ball.filter(function (f) { return f[0] <= cut; }).map(function (f) { return f[1] + ',' + f[2]; }).join(' ');
-    g += '<polyline points="' + pts + '" fill="none" stroke="#0F3D2A" stroke-opacity="0.3" stroke-width="1.2" stroke-dasharray="2 3" stroke-linecap="round" stroke-linejoin="round"/>';
+    if (!a.nopath) g += '<polyline points="' + pts + '" fill="none" stroke="#0F3D2A" stroke-opacity="0.3" stroke-width="1.2" stroke-dasharray="2 3" stroke-linecap="round" stroke-linejoin="round"/>';
+    // Richtungspfeile mit Spitze und kurze Beschriftungen
+    (a.arrows || []).forEach(function (ar) {
+      var e = ar[ar.length - 1], q = ar[ar.length - 2];
+      var dx = e[0] - q[0], dy = e[1] - q[1], ln = Math.sqrt(dx * dx + dy * dy) || 1;
+      dx /= ln; dy /= ln;
+      var hx = e[0] - dx * 3.4, hy = e[1] - dy * 3.4;
+      g += '<polyline points="' + ar.map(function (q) { return q[0] + ',' + q[1]; }).join(' ') + '" fill="none" stroke="#2A7A18" stroke-opacity="0.6" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="M' + e[0] + ' ' + e[1] + 'L' + (hx - dy * 2.2).toFixed(1) + ' ' + (hy + dx * 2.2).toFixed(1) + 'L' + (hx + dy * 2.2).toFixed(1) + ' ' + (hy - dx * 2.2).toFixed(1) + 'Z" fill="#2A7A18" fill-opacity="0.7"/>';
+    });
+    (a.labels || []).forEach(function (lb) {
+      g += '<text x="' + lb[0] + '" y="' + lb[1] + '" text-anchor="middle" font-size="4.6" font-weight="700" fill="#2A7A18" font-family="-apple-system, system-ui, sans-serif">' + esc(lb[2]) + '</text>';
+    });
     var scene = '';
     if (a.P) scene += '<g class="a-P" transform="' + attrPos(a.P[0]) + '"><circle r="7" fill="#0F3D2A"/><circle r="3" fill="#3B7A5B"/></g>';
     if (hasH) scene += '<ellipse class="a-sh" rx="5" ry="2" fill="#000" opacity="0.22" transform="' + attrPos(a.ball[0]) + '"/>';
