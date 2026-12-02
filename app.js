@@ -38,6 +38,7 @@
     down: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v9.5M4 9l4 4 4-4"/></svg>',
     lock: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></svg>',
     note: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h9l4 4v12H6z"/><path d="M9 12h7M9 16h5"/></svg>',
+    cal: '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><rect x="3.5" y="5" width="17" height="15" rx="3"/><path d="M3.5 10h17M8 3v4M16 3v4"/></svg>',
     play: '<svg viewBox="0 0 24 24" aria-hidden="true" style="fill:currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.5-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
     team: '<svg viewBox="0 0 24 24" aria-hidden="true" style="width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14.5 14.6c.8-.4 1.6-.6 2.5-.6 2.2 0 3.8 1.5 4.3 4"/></svg>',
     ball: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 8.2l3.2 2.3-1.2 3.8h-4l-1.2-3.8z"/></svg>',
@@ -584,7 +585,9 @@
     var delays = [0, 25, 45, 60, 70, 78, 80];
     var html = '<p class="eyebrow">30 Tage · Start ' + esc(fmtShort(state.startDate)) + '</p><h1 class="large-title">Trainingsplan</h1>' +
       '<p class="subhead" style="margin:-8px 0 16px">' + doneCount() + ' erledigt · ' + open + ' offen · Tippe auf eine Einheit, um sie anzupassen.</p>' +
-      '<div class="card-group" style="margin-bottom:16px"><button class="row" data-action="team-settings"><span class="lib-icon">' + I.team + '</span>' +
+      '<div class="card-group" style="margin-bottom:16px"><button class="row" data-action="start-date"><span class="lib-icon">' + I.cal + '</span>' +
+      '<span class="row-main"><span class="row-title">Startdatum</span><span class="row-sub">' + esc(fmtLong(state.startDate)) + ' · Tag 30 am ' + esc(fmtShort(addDays(state.startDate, 29))) + '</span></span>' + I.chev + '</button>' +
+      '<button class="row" data-action="team-settings"><span class="lib-icon">' + I.team + '</span>' +
       '<span class="row-main"><span class="row-title">Mannschaftstraining</span><span class="row-sub">' + esc(teamDaysText()) + '</span></span>' + I.chev + '</button></div>' +
       '<div class="card-group">' + list.map(function (s, i) {
         return sessionRow(s, anim ? { cls: 'enter', d: delays[Math.min(i, delays.length - 1)] } : {});
@@ -599,6 +602,49 @@
     var txt = ds.length ? ds.map(function (w) { return WD_SHORT[w]; }).join(', ') : 'Keine festen Tage';
     return txt + (n ? ' · ' + n + (n === 1 ? ' Ausnahme' : ' Ausnahmen') : '');
   }
+  function openStartDate() {
+    openSheet({
+      static: true,
+      compact: true,
+      render: function () {
+        return {
+          title: 'Startdatum ändern',
+          body: '<p class="subhead">Der Plan startet am ' + esc(fmtLong(state.startDate)) + '. Wähle ein neues Startdatum. Alle 30 Einheiten werden um gleich viele Tage verschoben. Übungen, Status und dein Protokoll bleiben erhalten.</p>' +
+            '<div class="field"><label for="start-date">Neues Startdatum</label><input class="input" type="date" id="start-date" value="' + todayISO() + '"></div>' +
+            '<p class="helper" id="start-info"></p>',
+          foot: '<button class="btn btn-primary btn-block" data-action="start-date-confirm">Startdatum übernehmen</button>',
+          after: function (root) {
+            var inp = $('#start-date', root), info = $('#start-info', root);
+            function upd() {
+              var v = inp.value;
+              if (!isISO(v)) { info.textContent = ''; return; }
+              var dd = diffDays(state.startDate, v);
+              info.textContent = dd === 0 ? 'Das ist das aktuelle Startdatum.'
+                : 'Alle Einheiten rücken ' + Math.abs(dd) + (Math.abs(dd) === 1 ? ' Tag ' : ' Tage ') + (dd > 0 ? 'nach hinten' : 'nach vorne') + '. Tag 1 ist dann ' + fmtLong(v) + ', Tag 30 ' + fmtLong(addDays(v, 29)) + '.';
+            }
+            inp.addEventListener('input', upd);
+            inp.addEventListener('change', upd);
+            upd();
+          }
+        };
+      }
+    });
+  }
+  function confirmStartDate() {
+    var inp = $('#start-date'), v = inp && inp.value;
+    if (!isISO(v)) { inp.classList.add('invalid'); toast('Bitte wähle ein gültiges Datum.', true); return; }
+    var dd = diffDays(state.startDate, v);
+    if (dd === 0) { toast('Wähle ein anderes Datum.', true); return; }
+    state.startDate = v;
+    state.sessions.forEach(function (s) { s.date = addDays(s.date, dd); });
+    refreshAuto();
+    save();
+    weekOffset = 0;
+    closeSheet();
+    refresh();
+    toast('Plan startet jetzt am ' + fmtShort(v));
+  }
+
   function openTeamSettings() {
     openSheet({ compact: true, render: function () {
       var body = '<p class="subhead">Wähle die Wochentage mit Mannschaftstraining. An diesen Tagen planen wir die Kellereinheit leicht, mit engem Ballkontakt und wenig Laufarbeit.</p>' +
@@ -1513,6 +1559,8 @@
       case 'move-confirm': confirmMove(id); break;
       case 'match': toggleMatch(t.dataset.date); break;
       case 'team-settings': openTeamSettings(); break;
+      case 'start-date': openStartDate(); break;
+      case 'start-date-confirm': confirmStartDate(); break;
       case 'team-wd': {
         var w = +t.dataset.value, ix = state.teamDays.indexOf(w);
         if (ix === -1) state.teamDays.push(w); else state.teamDays.splice(ix, 1);
